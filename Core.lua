@@ -146,9 +146,14 @@ function P.tone(n,other)
  if t[n]~=nil then return t[n] end
  return math.mod((P.by[n] or {}).i or 1,11)+11*(D.pack-1)+1
 end
-function P.play(i,test)
+function P.play(i,test,who,spell,duration)
  if D.disabled or not i or i==0 or (not test and (not D.master or GetTime()<(P.last or 0))) then return end
  if not test then P.last=GetTime()+.28 end
+ if P.soundLog then
+  local source=test and "Preview" or (i==44 and "CC break" or "CC warning")
+  if spell then source=who.." / "..spell.." / "..tostring(duration).."s" end
+  DEFAULT_CHAT_FRAME:AddMessage("Spell Watcher: "..source.." / sound "..i)
+ end
  PlaySoundFile(string.format("Interface\\AddOns\\SpellWatcher\\Sounds\\%02d.wav",i))
 end
 function P.enabled(s,mine)
@@ -169,7 +174,15 @@ local function update(n,s,remain,total,guess)
  P.cd[n]=P.cd[n] or {}
  local x=P.cd[n][s] or {}
  x.ends=GetTime()+remain x.total=total x.guess=guess x.at=GetTime()
- if remain>0 then x.wait=true end
+ -- Shoot can impose a short lockout on unrelated spells. Keep the
+ -- visual timer, but only arm a sound for a real cooldown. Preserve
+ -- any pending alert if a longer cooldown flows into the lockout.
+ if remain>0 then
+  local spell=P.by[s]
+  if total>2.5 or (spell and spell.sec and spell.sec>0 and spell.sec<=2.5) then
+   x.wait=true x.alertDuration=total
+  end
+ end
  P.cd[n][s]=x
 end
 local function potion(id)
@@ -261,7 +274,7 @@ local function poll(force)
     x.wait=false P.cdDirty=true
     local mine=n==P.me
     local m=P.members[n]
-    if not x.guess and P.by[name] and P.allowed(n,P.by[name],mine) and (mine or (m and P.prefs(n).show and UnitIsConnected(m.u) and now-(P.peers[n] or -100)<55)) and P.soundOn(n) and P.by[name] and P.enabled(P.by[name],mine) then P.play(P.tone(name,not mine)) end
+    if not x.guess and P.by[name] and P.allowed(n,P.by[name],mine) and (mine or (m and P.prefs(n).show and UnitIsConnected(m.u) and now-(P.peers[n] or -100)<55)) and P.soundOn(n) and P.by[name] and P.enabled(P.by[name],mine) then P.play(P.tone(name,not mine),false,n,name,x.alertDuration) end
    end
   end
  end

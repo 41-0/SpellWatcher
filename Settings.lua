@@ -755,7 +755,7 @@ function P.settings()
  F.preview=button(rail,12,431,141,"Preview",function() if not D.disabled then P.preview=not P.preview P.refresh() end end)
  button(rail,12,465,141,"Close",function() F:Hide() end)
  F.heading=text(F,185,18,365,"",17,white,22)
- text(F,574,20,115,"v0.5.5a",10,grey)
+ text(F,574,20,115,"v0.5.7a",10,grey)
  button(F,659,16,28,"X",function() F:Hide() end)
  line(F,185,52,497)
  B=box(CreateFrame("Frame",nil,F),498,432,185,66)
@@ -793,6 +793,9 @@ function P.settings()
  SlashCmdList.SPELLWATCHER=function(m)
   if m=="preview" then if not D.disabled then P.preview=not P.preview P.refresh() end
   elseif m=="buffs" then P.buffReport()
+  elseif m=="soundlog" then
+   P.soundLog=not P.soundLog
+   DEFAULT_CHAT_FRAME:AddMessage("Spell Watcher: sound log "..(P.soundLog and "on" or "off"))
   elseif m=="perf" then
    local a=P.stats
    if a then

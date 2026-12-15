@@ -1,6 +1,6 @@
 # Spell Watcher
 
-**Version 0.5.5 Alpha** | **WoW 1.12.1** | **Requires Nampower**
+**Version 0.5.7 Alpha** | **WoW 1.12.1** | **Requires Nampower**
 
 Spell Watcher tracks cooldowns, crowd control, buffs, and debuffs for Turtle WoW and related servers. Choose which spells to watch, assign sound alerts, and sync timers with party or raid members. In raids, you choose whose cooldowns appear.
 
@@ -98,6 +98,14 @@ Spell Watcher prioritizes Nampower GUIDs. If a buff application event is missing
 The interface is in English. Spell names may follow the client language. Spell data is provisional. Paladin Hand spells share settings with their corresponding Blessings when the spellbook matches a known ID or supported English name.
 
 This alpha has passed Lua 5.0.3 syntax checks and simulated API tests. Live raid performance, patch differences, synchronization, triggered effects, rebuffing, and compatibility with other addons still need in-game testing. Start with a small group. Original Vanilla clients and older Nampower builds are unverified.
+
+## Changes in 0.5.7
+
+The short lockout filter now covers potions and synced cooldowns too. Use `/swatch soundlog` to print the source of each sound played by Spell Watcher. Repeat the command to stop logging.
+
+## Changes in 0.5.6
+
+My Cooldowns still displays short lockouts such as wand Shoot. Timers of 2.5 seconds or less no longer trigger a ready sound unless the spell has a known cooldown that short. This check uses the full duration, so the last seconds of a longer cooldown still count.
 
 ## Changes in 0.5.5
 
