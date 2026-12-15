@@ -56,6 +56,20 @@ function P.trackBuff(id,c,g,d,at)
  if not a or not g or P.owners[c]~=P.me then return end
  local onSelf=g==P.guid("player")
  if onSelf and c~=g then return end
+ local armor=a.b.selfArmor
+ if armor then
+  if not onSelf then return end
+  local when=at or GetTime()
+  local v=P.pendingBuff
+  if v and v.g==g and P.bids[v.id].b.selfArmor==armor and v.at<=when then P.pendingBuff=nil end
+  -- Clear obsolete warnings even when the new armor is hidden.
+  for _,name in ipairs(armor) do
+   local key=g..":"..name
+   local old=P.activeBuffs[key]
+   if old and old.at>when then return end
+   if old and name~=a.n then P.activeBuffs[key]=nil P.buffDirty=true end
+  end
+ end
  P.lastBuffID=id
  if P.pendingBuff and P.pendingBuff.g==g and P.pendingBuff.id==id then P.pendingBuff=nil end
  local n=onSelf and P.me or P.owners[g]
@@ -210,7 +224,10 @@ function P.buffCast(id,c,g,hits)
  local a=P.bids[id]
  if not a or not c then return end
  P.lastBuffID=id P.lastBuffReason="waiting for aura"
- if not P.buffEnabled(a.b) then P.lastBuffReason="spell disabled" return end
+ if a.b.selfArmor then
+  if c~=P.guid("player") then return end
+  g=c
+ elseif not P.buffEnabled(a.b) then P.lastBuffReason="spell disabled" return end
  if not g or g=="0x0000000000000000" or hits==0 then P.lastBuffReason="no direct hit" return end
  local old=P.activeBuffs[g..":"..a.n]
  if old and old.id==id and GetTime()-old.at<.25 then P.lastBuffReason="tracked" return end

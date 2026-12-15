@@ -48,6 +48,12 @@ put("HUNTER","Concussive Shot","Debuff",4,false,{5116})
 put("HUNTER","Wing Clip","Debuff",10,false,{2974,14267,14268})
 put("HUNTER","Distracting Shot","Debuff",6,false,{20736,14274,15629,15630,15631,15632})
 put("HUNTER","Scare Beast","CC",10,true,{1513,14326,14327})
+local armors={"Frost Armor","Ice Armor","Mage Armor"}
+local armorRanks={{168,7300,7301},{7302,7320,10219,10220},{6117,22782,22783}}
+for i,name in ipairs(armors) do
+ put("MAGE",name,"Buff",1800,true,armorRanks[i])
+ P.buffByName[name].selfArmor=armors
+end
 put("MAGE","Arcane Intellect","Buff",1800,true,{1459,1460,1461,10156,10157})
 put("MAGE","Arcane Brilliance","Buff",3600,true,{23028})
 put("MAGE","Amplify Magic","Buff",600,true,{1008,8455,10169,10170})
