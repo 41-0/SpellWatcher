@@ -68,6 +68,7 @@ local function closeMenu()
  menu.owner=nil
  outside:Hide()
 end
+local dragging
 local function tip(b,title,body)
  b.swTitle=title b.swBody=body or help[title] or "Configure this option in "..tabs[tab].."."
  if b.hasTip then return b end
@@ -76,6 +77,7 @@ local function tip(b,title,body)
   if menu and menu:IsShown() and menu.owner~=b and b:GetParent()~=menu then closeMenu() end
  end)
  b:SetScript("OnEnter",function()
+  if dragging then return end
   local a="ANCHOR_RIGHT"
   if this:GetLeft()*this:GetEffectiveScale()>UIParent:GetWidth()*UIParent:GetEffectiveScale()*.55 then a="ANCHOR_LEFT" end
   GameTooltip:SetOwner(this,a)
@@ -244,7 +246,7 @@ local function paginate(count,per)
 end
 local function rows(list,per,y,step,cb)
  paginate(table.getn(list),per)
- for i=1,per do local v=list[(page-1)*per+i] if v then cb(v,y+(i-1)*step) end end
+ for i=1,per do local v=list[(page-1)*per+i] if v then cb(v,y+(i-1)*step,(page-1)*per+i) end end
 end
 local resetDialog
 local function askReset()
@@ -296,7 +298,8 @@ local function general()
   txt(0,305,495,"Combat Only hides the frame outside combat. Tracking continues.",10,grey)
   txt(0,326,495,"Right-click the minimap icon to stop or resume all tracking and alerts.",10,grey)
   tip(action(0,396,162,"Reset to Defaults",askReset),"Reset to Defaults","Reset only this character. Shared data stays. Confirmation required.")
-  txt(0,354,495,"Next pages: sync, groups, filters and click actions (page 5).",11,mint)
+  txt(0,351,495,"Drag near a frame to attach. Hold Shift on release to keep it separate.",11,mint)
+  tip(action(174,396,137,"Detach all",function() P.clearSnaps() end),"Detach all","Keep current positions and remove all snap links. Merged frames stay merged.")
  elseif page==2 then
   option(0,D,"sync","Group sync","Exchange timers with other Spell Watcher users in your group.")
   option(48,D,"master","Master sound","Mute or restore all alerts. Manual previews remain available.")
@@ -347,18 +350,119 @@ end
 local function classBox()
  selectBox(0,0,143,P.classes,ci,function(i) ci=i page=1 end)
 end
+-- Keep drag capture on a stationary button. Only the marker moves.
+local handles,marker={}
+local function cancelMove()
+ if dragging then
+  dragging:SetScript("OnUpdate",nil)
+  dragging=nil marker:Hide()
+ end
+end
+local function destination()
+ local b=dragging
+ local x,y=GetCursorPosition()
+ local scale=B:GetEffectiveScale()
+ x=x/scale-B:GetLeft() y=B:GetTop()-y/scale
+ local first=(page-1)*8+1
+ local last=math.min(first+7,b.count)
+ local bottom=77+32*(last-first+1)
+ marker:Hide()
+ if x<0 or x>498 then return end
+ local pos,top,label
+ if y>=77 and y<bottom then
+  local row=math.floor((y-77)/32)
+  pos=first+row
+  top=77+row*32
+  label=P.title(b.spell).."  >  #"..pos
+ elseif first>1 and y>=49 and y<77 then
+  pos=first-1 top=49 label="Move to previous page"
+ elseif last<b.count and y>=bottom and y<bottom+30 then
+  pos=last+1 top=bottom label="Move to next page"
+ end
+ if not pos or pos==b.index then return end
+ box(marker,251,27,0,top+2)
+ marker.label:SetText(label) marker:Show()
+ return pos
+end
+local function dragSpell(v,y,i,count,move)
+ local row=i-(page-1)*8
+ local b=handles[row]
+ if not b then
+  b=CreateFrame("Button",nil,B) handles[row]=b
+  b:SetFrameLevel(B:GetFrameLevel()+4)
+  box(b,168,27,0,y-3)
+  b:RegisterForDrag("LeftButton")
+  local hi=b:CreateTexture(nil,"HIGHLIGHT")
+  hi:SetAllPoints(b) hi:SetTexture(.28,.85,.8,.15)
+  b:SetScript("OnDragStart",function()
+   closeMenu() GameTooltip:Hide()
+   if not marker then
+    marker=CreateFrame("Frame",nil,B)
+    marker:SetFrameLevel(B:GetFrameLevel()+6)
+    fill(marker,.04,.30,.29,.97)
+    marker.label=text(marker,7,4,238,"",11,white)
+   end
+   dragging=b b:SetScript("OnUpdate",destination) destination()
+  end)
+  b:SetScript("OnDragStop",function()
+   if dragging~=b then return end
+   local target=destination()
+   cancelMove()
+   if target then b.move(b.index,target) end
+  end)
+ end
+ b.index=i b.count=count b.spell=v b.move=move
+ tip(b,P.title(v),"Drag this spell to its new row. Drop just above or below the list to change pages. Release outside to cancel.")
+ b:Show()
+end
 local function spells()
  classBox()
- txt(155,3,340,"Choose Common for the shared potion timer.",10,grey)
- txt(0,33,497,"Self tracks your spells. Group selects spells shown for other players.",10,grey)
- txt(0,58,205,"SPELL",10,mint) txt(229,58,70,"SELF",10,mint) txt(300,58,70,"GROUP",10,mint)
+ local class=P.classes[ci]
+ local function saveOrder(order)
+  D.cdOrder=D.cdOrder or {}
+  D.cdOrder[class]=order
+  P.indexCD() P.refresh()
+ end
+ if class~="COMMON" then
+  txt(155,3,225,"Set item positions in Common.",10,grey)
+  tip(action(383,0,114,"Reset order",function() page=1 saveOrder(nil) end),"Reset order","Restore this class's default order. Spell selections stay unchanged.")
+ end
+ txt(0,33,497,class=="COMMON" and "Place each item before or after class spells for both Self and Group." or "Drag an icon or spell name to reorder Self and Group. Drop outside to cancel.",10,grey)
+ txt(0,58,165,"SPELL",10,mint) txt(173,58,78,"ORDER",10,mint)
+ txt(263,58,45,"SELF",10,mint) txt(316,58,52,"GROUP",10,mint)
  txt(376,58,119,"ESTIMATE (sec)",10,mint)
  local list={}
- for _,v in ipairs(P.list) do if v.c==P.classes[ci] and not P.excluded(v) then table.insert(list,v) end end
- rows(list,8,82,32,function(v,y)
-  art(0,y,v.tex or (P.book[v.n] or {}).tex,v) txt(29,y+2,194,P.title(v),11,white,v.n.." / "..(v.races or v.tree or "Select Self or Group to track this cooldown."))
-  toggle(229,y+3,P.enabled(v,true),function() D.self[v.n]=not P.enabled(v,true) end)
-  toggle(303,y+3,P.enabled(v,false),function() D.select[v.n]=not P.enabled(v,false) end)
+ local slots,order={},{}
+ for _,v in ipairs(P.cdLists[class]) do
+  if v.c==class then
+   table.insert(order,v.n)
+   if not P.excluded(v) then table.insert(list,v) table.insert(slots,table.getn(order)) end
+  end
+ end
+ local function move(i,j)
+  local a,b=slots[i],slots[j]
+  if not a or not b then return end
+  local name=order[a]
+  local step=i<j and 1 or -1
+  for k=i,j-step,step do order[slots[k]]=order[slots[k+step]] end
+  order[b]=name
+  page=math.ceil(j/8)
+  saveOrder(order)
+ end
+ rows(list,8,82,32,function(v,y,i)
+  art(0,y,v.tex or (P.book[v.n] or {}).tex,v) txt(29,y+2,139,P.title(v),11,white,P.title(v).." / "..(v.races or v.tree or (v.n=="Divine Protection" and "Group hides this cooldown for members known to have Divine Shield.") or "Select Self or Group to track this cooldown."))
+  if class=="COMMON" then
+   D.itemPosition=D.itemPosition or {}
+   selectBox(171,y,81,{"First","Last"},D.itemPosition[v.n]==2 and 2 or 1,function(pos)
+    D.itemPosition[v.n]=pos P.indexCD()
+   end)
+  else
+  dragSpell(v,y,i,table.getn(list),move)
+  if i>1 then tip(action(171,y,32,"Up",function() move(i,i-1) end),"Move up","Show this spell one position earlier.") end
+  if i<table.getn(list) then tip(action(206,y,46,"Down",function() move(i,i+1) end),"Move down","Show this spell one position later.") end
+  end
+  toggle(263,y+3,P.enabled(v,true),function() D.self[v.n]=not P.enabled(v,true) end)
+  toggle(319,y+3,P.enabled(v,false),function() D.select[v.n]=not P.enabled(v,false) end)
   number(371,y,D.seconds,v.n,v.sec,0,172800,"sec")
  end)
  txt(0,338,498,"Estimates apply to unsynced cooldowns only. Zero disables estimation.",10,grey)
@@ -373,7 +477,7 @@ local function spells()
     P.storeSpell({n=name,k="CD",id=id,c=P.classes[ci],d=0,on=true}) P.refresh()
    elseif not string.find(v,"|") and P.custom(P.classes[ci],name,0,id) then
     table.insert(D.custom,{P.classes[ci],name,0,id})
-    if not D.disabled then P.scan() end P.refresh()
+    if not D.disabled then P.scan() else P.indexCD() end P.refresh()
    end
   end)
   txt(0,397,313,"Enter spell ID, name, or ID,Name.",10,grey)
@@ -500,7 +604,7 @@ local function sounds()
  txt(0,32,499,"Enter tone 1-44 or 0 for silence. Reset uses the selected sound pack.",10,grey)
  txt(0,58,209,"SPELL",10,mint) txt(223,58,66,"TONE",10,mint)
  local t={} local tones=other and D.other or D.tones
- for _,v in ipairs(P.list) do if v.c==P.classes[ci] and not P.excluded(v) then table.insert(t,v) end end
+ for _,v in ipairs(P.cdLists[P.classes[ci]]) do if v.c==P.classes[ci] and not P.excluded(v) then table.insert(t,v) end end
  rows(t,9,82,33,function(v,y)
   art(0,y,v.tex,v) txt(30,y+2,184,P.title(v),11,white,v.n.." / Choose the sound played when this cooldown ends.")
   field(222,y,51,P.tone(v.n,other),function(str)
@@ -549,29 +653,35 @@ local function buffs()
   txt(0,110,170,"Click to rebuff")
   selectBox(181,108,213,P.clickModes,D.clickBuff,function(i) D.clickBuff=i end)
   txt(0,146,494,"Only your own expiring or missing buffs, out of combat. Requires unit casting.",10,grey)
-  option(181,D,"missing","Show missing buffs","Right click a missing buff to dismiss that recipient.")
+  option(164,D,"missing","Show missing buffs","Right click a missing buff to dismiss that recipient.")
+  option(199,P,"debugExpiry","Debug buff expiration","Show long buffs with up to 60 min left. Normal rebuff limits still apply.")
   txt(0,238,340,"In combat warning") number(370,236,D,"warnIn",60,0,60,"sec")
   txt(0,272,340,"Out of combat warning") number(370,270,D,"warnOut",180,0,180,"sec")
-  txt(0,309,490,"Warning windows are capped at 20% of the original duration.",11,mint)
-  option(340,D,"selfShort","Show short buffs on myself","Your own casts under 60 seconds, regardless of your current target.")
-  option(385,D,"selfLong","Show long buffs on myself","Your own casts of 60 seconds or more, only when expiring or missing.")
+  txt(0,303,490,"Warning windows are capped at 20% of the original duration.",11,mint)
+  option(398,D,"restoreBuffs","Restore self buffs on load","Scan once for self-only buffs at startup. Requires Nampower.")
+  option(330,D,"selfShort","Show short buffs on myself","Your own casts under 60 seconds, regardless of your current target.")
+  option(364,D,"selfLong","Show long buffs on myself","Your own casts of 60 seconds or more, only when expiring or missing.")
   return
  end
+ if buffPage==2 then
+  option(32,D,"weaponBuffs","Weapon enchants (MH / OH)","Show expiring poisons, oils and stones when self long buffs are enabled.")
+ else
  txt(0,34,490,"For your own character, enable self display under Settings.",10,grey)
+ end
  txt(0,64,210,"SPELL",10,mint) txt(215,64,66,"SHOW",10,mint)
  txt(287,64,72,"SECONDS",10,mint)
  if buffPage==2 then txt(362,64,72,"REBUFF",10,mint) end
  local t={}
  for _,b in ipairs(P.buffs) do
   local dur=D.buffFixed[b.ranks[1]] or b.d
-  if b.c==P.classes[ci] and not P.excluded(b) and (dur>=60)==(buffPage==2) then table.insert(t,b) end
+  if b.c==P.classes[ci] and not P.excluded(b) and (not b.noRefresh and dur>=60)==(buffPage==2) then table.insert(t,b) end
  end
  rows(t,8,87,31,function(b,y)
   art(0,y,b.tex,b) txt(28,y+2,182,P.title(b),11,white,b.n)
   toggle(218,y+3,P.buffEnabled(b),function() D.buffShow[b.n]=not P.buffEnabled(b) end)
-  txt(288,y+2,70,b.untilRemoved and "Until used" or tostring(D.buffFixed[b.ranks[1]] or b.d),11,grey)
-  if buffPage==2 then tip(toggle(370,y+3,not D.noRebuff[b.n],function() D.noRebuff[b.n]=not D.noRebuff[b.n] end),"Rebuff","Allow the configured click when out of combat.") end
-  if not b.untilRemoved then action(441,y,55,"Fix",function() fix(b) end) end
+  txt(288,y+2,70,b.n=="Bloodlust" and ((D.buffFixed[45509] or 30).." / 6") or b.untilRemoved and "Until used" or tostring(D.buffFixed[b.ranks[1]] or b.d),11,grey)
+  if buffPage==2 and not b.procOnly then tip(toggle(370,y+3,not D.noRebuff[b.n],function() D.noRebuff[b.n]=not D.noRebuff[b.n] end),"Rebuff","Allow the configured click when out of combat.") end
+  if not b.untilRemoved and not b.derived then action(441,y,55,"Fix",function() fix(b) end) end
  end)
  if not t[1] then txt(0,122,490,"No entries for this class and duration.",12,grey) end
  txt(0,338,490,"Add a shared buff by spell ID, name and duration in seconds.",10,grey)
@@ -618,7 +728,7 @@ local function profiles()
  end
  op(0,204,"Detach","Detach",false,"Keep the current settings without inheriting future edits.")
  op(170,204,"Reset","Reset overrides",true,"Restore the active profile or defaults. Reloads the UI.")
- txt(0,248,496,"Shared file   /   Imports/SpellWatcher.txt",12,mint)
+ txt(0,248,496,"Shared file   /   "..P.sharedPath,12,mint)
  txt(0,271,496,P.note or "Nampower   /   Turtle family",11,grey)
  txt(0,330,496,"Full character reset: General > page 1 > Reset to Defaults.",10,grey)
  txt(170,366,324,"Save operations are disabled during combat.",10,grey)
@@ -668,6 +778,8 @@ end
 
 local render={general,spells,effects,effects,raid,sounds,appearance,buffs,profiles,discovery}
 function P.refresh()
+ cancelMove()
+ for _,h in ipairs(handles) do h:Hide() end
  P.buffDirty=true P.cdDirty=true P.zoneCheck=0
  if not F or not F:IsShown() then return end
  P.building=true closeMenu()
@@ -688,6 +800,7 @@ function P.open(i)
  F:Show() P.refresh()
 end
 function P.reset()
+ P.clearSnaps()
  for i,f in ipairs(P.frames) do
   local o=f.o o.x=24+math.mod(i-1,3)*226 o.y=i<=3 and 125 or 380 P.place(f,o)
  end
@@ -755,7 +868,7 @@ function P.settings()
  F.preview=button(rail,12,431,141,"Preview",function() if not D.disabled then P.preview=not P.preview P.refresh() end end)
  button(rail,12,465,141,"Close",function() F:Hide() end)
  F.heading=text(F,185,18,365,"",17,white,22)
- text(F,574,20,115,"v0.5.8a",10,grey)
+ text(F,574,20,115,"v0.5.15a",10,grey)
  button(F,659,16,28,"X",function() F:Hide() end)
  line(F,185,52,497)
  B=box(CreateFrame("Frame",nil,F),498,432,185,66)
@@ -767,7 +880,7 @@ function P.settings()
  end)
  menu=CreateFrame("Frame","SpellWatcherDropdown",B) menu:SetFrameStrata("FULLSCREEN") menu.items={} fill(menu,.03,.06,.08) menu:Hide()
  fixDialog()
- F:SetScript("OnHide",function() F.stopDrag() closeMenu() dialog:Hide() if resetDialog then resetDialog:Hide() end end)
+ F:SetScript("OnHide",function() cancelMove() F.stopDrag() closeMenu() dialog:Hide() if resetDialog then resetDialog:Hide() end end)
  table.insert(UISpecialFrames,"SpellWatcherOptions")
  map=CreateFrame("Button","SpellWatcherMinimapButton",Minimap) P.map=map
  map:SetWidth(32) map:SetHeight(32) map:SetFrameStrata("MEDIUM")
@@ -792,6 +905,10 @@ function P.settings()
  SLASH_SPELLWATCHER1="/swatch" SLASH_SPELLWATCHER2="/spellwatcher"
  SlashCmdList.SPELLWATCHER=function(m)
   if m=="preview" then if not D.disabled then P.preview=not P.preview P.refresh() end
+  elseif m=="buffdebug" then
+   P.debugExpiry=not P.debugExpiry
+   P.refresh()
+   DEFAULT_CHAT_FRAME:AddMessage("Spell Watcher: buff expiration debug "..(P.debugExpiry and "on (60 min)" or "off"))
   elseif m=="buffs" then P.buffReport()
   elseif m=="soundlog" then
    P.soundLog=not P.soundLog

@@ -95,7 +95,7 @@ function P.installClick(b,f)
   else GameTooltip:SetText(b.tip) end
   if b.effect and b.effect.buff then
    local e=b.effect
-   if e.grouped then for _,v in ipairs(e.grouped) do GameTooltip:AddLine(v.mob.."  "..(v.missing and "Missing" or math.ceil(v.ends-GetTime()).."s"),.88,.9,.95) end end
+   if e.grouped then for _,v in ipairs(e.grouped) do GameTooltip:AddLine(v.mob.."  "..(v.missing and "Missing" or P.secondsText(v.ends-GetTime()).."s"),.88,.9,.95) end end
    if e.missing then GameTooltip:AddLine("Right click to dismiss "..e.mob,1,.6,.4) end
    if P.canRebuff(e) and P.db.clickBuff>1 then GameTooltip:AddLine(P.clickModes[P.db.clickBuff].." / Rebuff "..e.mob,.45,.95,.8) end
   elseif b.action and not P.preview and P.db[b.action]>1 then

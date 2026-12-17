@@ -21,6 +21,79 @@ function P.place(f,o)
  f:ClearAllPoints()
  f:SetPoint("TOPLEFT",UIParent,"TOPLEFT",o.x/(f.ratio or 1),-o.y/(f.ratio or 1))
 end
+-- Coordinates are UIParent units. Keep independent UI parents so hiding
+-- an empty timer never hides the other members of its snap group.
+local function follows(f,ancestor)
+ for i=1,7 do
+  if not f then return false end
+  if f==ancestor then return true end
+  f=P.frames[f.o.snapParent]
+ end
+ return true
+end
+local function follow(parent,depth)
+ if depth>=6 then return end
+ for _,child in ipairs(P.frames) do
+  local o=child.o
+  if o.snapParent==parent.windowID then
+   local dx,dy=o.snapX or 0,o.snapY or 0
+   if parent.swWidth and child.swWidth then
+    if o.snapSide=="right" then dx=parent.swWidth
+    elseif o.snapSide=="left" then dx=-child.swWidth
+    elseif o.snapSide=="below" then dy=parent.swHeight
+    elseif o.snapSide=="above" then dy=-child.swHeight end
+    if o.snapAlign=="right" then dx=parent.swWidth-child.swWidth
+    elseif o.snapAlign=="bottom" then dy=parent.swHeight-child.swHeight end
+    o.snapX=dx o.snapY=dy
+   end
+   o.x=parent.o.x+dx o.y=parent.o.y+dy
+   P.place(child,o)
+   follow(child,depth+1)
+  end
+ end
+end
+local function detach(o)
+ o.snapParent=nil o.snapSide=nil o.snapAlign=nil o.snapX=nil o.snapY=nil
+end
+function P.clearSnaps()
+ for _,f in ipairs(P.frames) do detach(f.o) end
+end
+local function snap(f)
+ if not f.swWidth or not f:IsShown() or (IsShiftKeyDown and IsShiftKeyDown()) then return end
+ local o=f.o
+ local w,h=f.swWidth,f.swHeight
+ local best=9
+ for _,p in ipairs(P.frames) do
+  if p.swWidth and p:IsShown() and not follows(p,f) then
+   local dx,dy=o.x-p.o.x,o.y-p.o.y
+   local pw,ph=p.swWidth,p.swHeight
+   local function candidate(side,gap,offset,far,align)
+    gap=math.abs(gap)
+    if gap>8 or gap>=best then return end
+    best=gap
+    o.snapParent=p.windowID o.snapSide=side o.snapAlign=nil
+    if math.abs(offset)<=8 and math.abs(offset)<=math.abs(offset-far) then offset=0
+    elseif math.abs(offset-far)<=8 then offset=far o.snapAlign=align end
+    if align=="right" then o.snapX=offset else o.snapY=offset end
+   end
+   if dx<pw and dx+w>0 then
+    candidate("below",dy-ph,dx,pw-w,"right")
+    candidate("above",dy+h,dx,pw-w,"right")
+   end
+   if dy<ph and dy+h>0 then
+    candidate("right",dx-pw,dy,ph-h,"bottom")
+    candidate("left",dx+w,dy,ph-h,"bottom")
+   end
+  end
+ end
+ if o.snapParent then follow(P.frames[o.snapParent],0) end
+end
+local function resized(f,w,h)
+ w=w*f.ratio h=h*f.ratio
+ if f.swWidth==w and f.swHeight==h then return end
+ f.swWidth=w f.swHeight=h
+ follow(P.frames[f.o.snapParent] or f,0)
+end
 local function drag(f,o)
  f:EnableMouse(true) f:SetMovable(true) f:RegisterForDrag("LeftButton")
  if f.SetClampedToScreen then f:SetClampedToScreen(false) end
@@ -30,9 +103,11 @@ local function drag(f,o)
   local scale=f:GetEffectiveScale()
   o.x=(ox+(x-x0)/scale)*(f.ratio or 1) o.y=(oy-(y-y0)/scale)*(f.ratio or 1)
   P.place(f,o)
+  if f.windowID then follow(f,0) end
  end
  f.beginDrag=function()
   if o.lock or (f==P.map and f:GetParent()~=Minimap) then return end
+  if f.windowID then detach(o) end
   x0,y0=GetCursorPosition()
   ox=f:GetLeft()-UIParent:GetLeft()*UIParent:GetEffectiveScale()/f:GetEffectiveScale()
   oy=UIParent:GetTop()*UIParent:GetEffectiveScale()/f:GetEffectiveScale()-f:GetTop()
@@ -40,16 +115,23 @@ local function drag(f,o)
  end
  f:SetScript("OnDragStart",f.beginDrag)
  local function stop()
-  if x0 then move() f:SetScript("OnUpdate",nil) x0=nil end
+  if x0 then
+   move() f:SetScript("OnUpdate",nil) x0=nil
+   if f.windowID then snap(f) end
+  end
  end
  f:SetScript("OnDragStop",stop)
  f.stopDrag=stop f:SetScript("OnHide",stop)
 end
 P.drag=drag
+function P.secondsText(v)
+ if v<=0 then return "0" end
+ if v<3 then return string.format("%.1f",math.max(.1,v)) end
+ return tostring(math.floor(v))
+end
 local function clock(v)
  if v>=60 then return string.format("%d:%02d",math.floor(v/60),math.mod(math.floor(v),60)) end
- if v<3 then return string.format("%.1f",v) end
- return tostring(math.ceil(v))
+ return P.secondsText(v)
 end
 local function layout(f,w,h,x,y)
  if f.swW==w and f.swH==h and f.swX==x and f.swY==y then return end
@@ -181,7 +263,7 @@ end
 local function bar(f,y,e,cc)
  local h=f.o.size
  local z=get(f,3,3,y,142,h)
- P.bindClick(z.top,nil,nil,(cc or (e.buff and e.key)) and e or nil)
+ P.bindClick(z.top,nil,nil,(cc or (e.buff and not e.weapon and e.key)) and e or nil)
  local left=math.max(0,e.ends-GetTime())
  local c=e.class or (e.who==P.me and P.class) or (P.members[e.who] or {}).c
  local col=RAID_CLASS_COLORS[c] or {r=.43,g=.69,b=.74}
@@ -195,7 +277,8 @@ local function bar(f,y,e,cc)
  local sz=math.min(f.o.font,14)
  layout(z.text,room-side,h,h+5,0) z.text:SetFont(font,sz,"OUTLINE")
  local labelText=e.mob
- if e.grouped then labelText="x"..table.getn(e.grouped).." "..P.title(e.b)
+ if e.stacks then labelText=e.stacks.."/"..(e.maxStacks or 3).." "..e.mob
+ elseif e.grouped then labelText="x"..table.getn(e.grouped).." "..P.title(e.b)
  elseif e.buff and e.missing then labelText=e.mob.." Missing"
  elseif e.k=="DoT" and D.allDots and not cc then labelText=e.label or e.n end
  z.text:SetText(short(labelText,room-side,sz))
@@ -210,10 +293,13 @@ local function bar(f,y,e,cc)
  local str=e.untilRemoved and "Active" or clock(left)
  if e.buff then
   if e.missing then str="!" end
+  if e.id==-11426 then str="~"..str end
   z.top.tip=(e.b and P.title(e.b) or e.n).." / "..e.mob.." / "..(e.missing and "Missing" or str)
+  if e.stacks then z.top.tip=z.top.tip.." / "..e.stacks..(e.b and e.b.charges and " charges" or " stacks") end
  else
   e.label=e.label or P.localName(e.id) or e.n
   z.top.tip=e.mob.." / "..e.label.." R"..e.r.." / "..e.who.." ~"..str
+  if e.stacks then z.top.tip=z.top.tip.." / "..e.stacks..(e.b and e.b.charges and " charges" or " stacks") end
  end
  layout(z.time,h,h,0,0) z.time:SetFont(font,math.min(f.o.font,h/(.63*string.len(str))),"OUTLINE")
  z.time:SetJustifyH("CENTER") z.time:SetText(str)
@@ -242,7 +328,7 @@ local function draw(f,j,second)
   f.items=f.items or {}
   local items=f.items local count=0
   for _,v in ipairs(P.cdLists[c] or P.list) do
-   if (v.c==c or v.c=="COMMON") and P.enabled(v,mine) and (sample or P.allowed(n,v,mine)) then
+   if (v.c==c or v.c=="COMMON" or v.c=="RACIAL") and P.enabled(v,mine) and ((sample and v.c~="RACIAL") or P.allowed(n,v,mine)) then
     local a=(P.cd[n] or {})[v.n]
     local l=nil
     if sample then
@@ -251,7 +337,7 @@ local function draw(f,j,second)
     elseif a and not a.block and (mine or a.guess or now-a.at<55) then
      l=math.max(0,a.ends-now) if a.guess and l==0 then l=nil end
     end
-    if (sample or mine or a or D.unknown or (P.seen[n] and P.seen[n][v.n])) and (not D.windows[mine and 1 or 2].only or (l and l>0)) then
+    if (sample or not l or l<=0 or not P.sharedOther(n,v,a)) and (sample or mine or a or D.unknown or (P.seen[n] and P.seen[n][v.n])) and (not D.windows[mine and 1 or 2].only or (l and l>0)) then
      count=count+1 local it=items[count] or {} items[count]=it it.s=v it.l=l it.a=a
     end
    end
@@ -298,7 +384,7 @@ local function draw(f,j,second)
   table.setn(list,0)
   local function include(e)
    if j==3 then return P.cc(e) and (P.preview or P.channel~="RAID" or D.raidCC) end
-   if not P.preview and ((e.g~=P.target and not (e.k=="DoT" and D.allDots)) or (j==4 and e.who~=P.me) or (j==5 and (e.who==P.me or not P.localMembers[e.who] or not P.members[e.who] or (P.channel=="RAID" and not D.raidDebuff)))) then return false end
+   if not P.preview and ((e.g~=P.target and not e.personal and not e.smokeSelf and not (e.k=="DoT" and D.allDots)) or (j==4 and e.who~=P.me) or (j==5 and (e.who==P.me or not P.localMembers[e.who] or not P.members[e.who] or (P.channel=="RAID" and not D.raidDebuff)))) then return false end
    return D.visible[e.n]~=false and ((e.cc and D.control) or (e.k=="DoT" and ((j==4 and D.dots) or (j==5 and D.partyDots))) or (not e.cc and e.k~="DoT" and D.important))
   end
   if P.preview then
@@ -346,6 +432,7 @@ local function draw(f,j,second)
  for i=f.used+1,table.getn(f.cells) do f.cells[i]:Hide() end
  if f.used==0 then f:Hide() else
   f:SetWidth(w+6) f:SetHeight(y-o.gap+3)
+  resized(f,w+6,y-o.gap+3)
   layout(f.caption,math.max(5,w),13,3,2)
   local title=second and (j==1 and "Cooldowns" or "Debuffs") or captions[j]
   f.caption:SetFont(font,math.min(10,math.floor(w/(.59*string.len(title)))),"OUTLINE")
@@ -398,19 +485,20 @@ function P.setup()
  D=P.db P.indexCD() D.cap=D.cap or 5 D.appearance=nil P.buffState={}
  P.buffTip=CreateFrame("GameTooltip","SpellWatcherBuffTip",UIParent,"GameTooltipTemplate") P.buffTip:Hide()
  for i,n in ipairs(P.names) do
-  D.windows[i]=D.windows[i] or {on=i~=6,x=24+math.mod(i-1,3)*244,y=i<=3 and 135 or 420,alpha=.82}
+  D.windows[i]=D.windows[i] or {on=true,x=24+math.mod(i-1,3)*244,y=i<=3 and 135 or 420,alpha=.82}
   local o=D.windows[i]
-  if i==6 and not D.outgoingVersion then
-   o.on=P.class=="DRUID" or P.class=="PRIEST" or P.class=="PALADIN" or P.class=="MAGE" or P.class=="SHAMAN"
-   D.outgoingVersion=1
-  end
+  if i==6 and o.on==nil then o.on=true end
   o.scale=o.scale or 100 o.opacity=o.opacity or 100 loadStyle(o,i)
   local f=CreateFrame("Frame","SpellWatcherWindow"..i,UIParent)
-  f.o=o f.cells={} f:SetPoint("TOPLEFT",UIParent,"TOPLEFT",o.x/(f.ratio or 1),-o.y/(f.ratio or 1))
+  f.windowID=i f.o=o f.cells={} f:SetPoint("TOPLEFT",UIParent,"TOPLEFT",o.x/(f.ratio or 1),-o.y/(f.ratio or 1))
   f.back=fill(f,0,0,0)
   f.caption=label(f,"",100,3,2,10)
   f.caption:SetTextColor(.85,.88,.92)
   drag(f,o) f:Hide() P.frames[i]=f
+ end
+ for _,f in ipairs(P.frames) do
+  local parent=P.frames[f.o.snapParent]
+  if not parent or follows(parent,f) then detach(f.o) end
  end
  D.layout4=true
  P.settings()

@@ -95,6 +95,7 @@ addSpell("PRIEST","Sun's Embrace",300,false,false,{},"Spell_Holy_SearingLight","
 addSpell("PRIEST","Grace of the Sunwell",420,true,false,{},"Spell_Holy_BlessingOfProtection","PR2")
 for _,n in ipairs({"Desperate Prayer","Sun's Embrace","Grace of the Sunwell"}) do P.by[n].racial=true end
 function P.custom(c,n,d,id)
+ if n=="Hand of Sacrifice" or n=="Blessing of Sacrifice" or tonumber(id)==6940 or tonumber(id)==20729 then return end
  id=tonumber(id)
  if not n or n=="" or (id and (id<1 or id~=math.floor(id))) then return end
  if id and P.family[id] then return end
@@ -108,12 +109,15 @@ function P.custom(c,n,d,id)
  return true
 end
 function P.localName(id)
- if id and GetSpellNameAndRankForId then
+ if id and id>0 and GetSpellNameAndRankForId then
   local name=GetSpellNameAndRankForId(id)
+  if id==17800 and type(name)=="string" and string.find(string.lower(name),"zzold",1,true) then return "Shadow Vulnerability" end
   if type(name)=="string" and name~="" then return name end
  end
 end
 function P.title(s)
+ if s.n=="Enrage (Druid)" then return s.localized or "Enrage" end
+ if P.turtle and s.n=="Blessing of Sacrifice" and (not s.localized or s.localized==s.n) then return "Hand of Sacrifice" end
  return s.localized or s.n
 end
 function P.reindex()
@@ -122,10 +126,12 @@ function P.reindex()
   s.localized=P.localName(s.ids and s.ids[1])
   if s.localized then P.alias[s.localized]=s end
  end
- for _,a in ipairs(P.aura) do a.localized=P.localName(a.ranks[1]) end
+ for _,a in ipairs(P.aura) do
+  if a.n~="Concussive Blows" and a.n~="Improved Blizzard" and a.n~="Chilled (Armor)" then a.localized=P.localName(a.ranks[1]) end
+ end
 end
 function P.excluded(v)
- return P.turtle and v.n=="Power Infusion"
+ return P.turtle and (v.n=="Power Infusion" or v.n=="Greater Blessing of Sacrifice")
 end
 function P.allowed(n,v,mine)
  if P.excluded(v) then return false end
@@ -136,10 +142,13 @@ function P.allowed(n,v,mine)
   return (s and GetTime()-s.at<55 and s[v.wire]) or (P.seen[n] and P.seen[n][v.n])
  end
  local d=P.db
+ if mine and v==P.soul and P.soulKnown then return true end
  if mine then return P.book[v.n] or (not v.racial and not d.hideMissing) end
  local m=P.members[n]
  if not m then return false end
  local status=P.known[n]
+ if v.n=="Divine Protection" and ((status and status[P.by["Divine Shield"].wire]) or
+    (P.seen[n] and P.seen[n]["Divine Shield"])) then return false end
  if status and GetTime()-status.at<55 and v.wire then
   if status[v.wire] then return true end
   if d.hideMissing or v.racial then return false end
@@ -197,10 +206,25 @@ local function resolve(v,ids,book,byID,talents)
 end
 function P.resolveIcons(book,byID)
  local talents={}
+ P.permafrost=0
+ P.sliceRank=0 P.gougeRank=0 P.elusiveRank=0
+ local rogue=P.class=="ROGUE"
+ local slice=rogue and P.localName(14165)
+ local gouge=rogue and P.localName(13741)
+ local elusive=rogue and P.localName(13981)
+ local frostTalent=P.class=="MAGE" and (P.localName(11175) or "Permafrost")
  if GetNumTalentTabs and GetNumTalents and GetTalentInfo then
   for tab=1,(GetNumTalentTabs() or 0) do
    for i=1,(GetNumTalents(tab) or 0) do
-    local n,t=GetTalentInfo(tab,i)
+    local n,t,_,_,rank=GetTalentInfo(tab,i)
+    if rogue and n then
+     if n=="Improved Slice and Dice" or n==slice then P.sliceRank=P.rogueRank(n,rank)
+     elseif n=="Improved Gouge" or n==gouge then P.gougeRank=P.rogueRank(n,rank)
+     elseif n=="Elusiveness" or n==elusive then P.elusiveRank=P.rogueRank("Elusiveness",rank) end
+    end
+    if frostTalent and (n==frostTalent or n=="Permafrost") then
+     P.permafrost=math.max(0,math.min(3,tonumber(rank) or 0))
+    end
     if n and validIcon(t) then talents[key(n)]=t end
    end
   end
@@ -236,7 +260,7 @@ addSpell("PRIEST","Ascendance",300,true,true,{52962},"Spell_Holy_DivineSpirit")
 addSpell("PRIEST","Chastise",40,true,true,{51478,51479,51480},"Spell_Holy_Chastise")
 addSpell("HUNTER","Scare Beast",30,false,false,{1513,14326,14327},"Ability_Druid_Cower")
 addSpell("PALADIN","Blessing of Freedom",20,false,false,{1044},"Spell_Holy_SealOfValor")
-addSpell("PALADIN","Blessing of Sacrifice",0,false,false,{6940,20729},"Spell_Holy_SealOfSacrifice")
+P.retiredSacrifice=true -- Keep the default tone indices of subsequent spells.
 register("Berserk",0,true,{45708},"D1")
 register("Barkskin (Feral)",0,false,{51401,51451,51452},"D2")
 register("Sun's Embrace",20,false,{46043,46044,46045,46046},"PR1")
@@ -266,3 +290,174 @@ racial("Light of An'she",90,{52949,52951,52953,52955,52957,52959},"Spell_Holy_Se
 racial("Spirit Walk",180,{52926},"Spell_Nature_Invisibilty","Tauren",false)
 P.by.Spiritwalk=P.by["Spirit Walk"]
 for _,n in ipairs({"Inner Focus","Chastise","Lightwell"}) do P.by[n].groupDefault=false end
+
+-- Keep existing sound indices stable by appending new cooldowns.
+addSpell("MAGE","Arcane Rupture",15,true,true,{51949,51950,51951,51952,51953,51954},"Spell_Arcane_Arcane01","MR")
+addSpell("MAGE","Presence of Mind",180,true,true,{12043},"Spell_Nature_EnchantArmor")
+addSpell("MAGE","Blast Wave",30,true,true,{11113,13018,13019,13020,13021},"Spell_Holy_Excorcism_02")
+addSpell("MAGE","Icicles",30,true,true,{51993,51994,51995},"Spell_Frost_FrostBolt02","MI")
+addSpell("MAGE","Ice Barrier",30,true,true,{11426,13031,13032,13033},"Spell_Ice_Lament")
+addSpell("MAGE","Frost Nova",25,false,false,{122,865,6131,10230},"Spell_Frost_FrostNova")
+addSpell("MAGE","Cone of Cold",10,false,false,{120,8492,10159,10160,10161},"Spell_Frost_Glacier")
+P.by["Arcane Power"].sec=180
+P.by["Arcane Power"].on=true
+for _,n in ipairs({"Arcane Rupture","Presence of Mind","Blast Wave","Icicles","Ice Barrier"}) do P.by[n].groupDefault=false end
+P.coldSnapTargets={"Frost Nova","Cone of Cold","Ice Block","Icicles","Ice Barrier"}
+
+addSpell("MAGE","Frost Ward",30,true,false,{6143,8461,8462,10177,28609},"Spell_Frost_FrostWard")
+addSpell("MAGE","Fire Ward",30,true,false,{543,8457,8458,10223,10225},"Spell_Fire_FireArmor")
+P.by["Frost Ward"].groupDefault=false
+P.by["Fire Ward"].groupDefault=false
+
+addSpell("SHAMAN","Flame Shock",6,false,false,{8050,8052,8053,10447,10448,29228},"Spell_Fire_FlameShock")
+addSpell("SHAMAN","Frost Shock",6,false,false,{8056,8058,10472,10473},"Spell_Frost_FrostShock")
+P.by["Flame Shock"].level=10
+P.by["Frost Shock"].level=20
+P.shocks={"Earth Shock","Flame Shock","Frost Shock"}
+for _,name in ipairs(P.shocks) do P.by[name].shock=true end
+
+-- Stable sync keys also work when the client supplies a different spell ID.
+P.shamanTalents={}
+local function shamanTalent(n,cd,group,tree,id,icon,wire)
+ addSpell("SHAMAN",n,cd,true,true,id and {id} or {},icon,wire)
+ local v=P.by[n]
+ v.tree=tree v.groupDefault=group
+ P.shamanTalents[n]=v
+end
+shamanTalent("Elemental Mastery",180,false,"Elemental",16166,"Spell_Nature_WispHeal","SEM")
+shamanTalent("Earthquake",16,false,"Elemental",nil,"Spell_Nature_Earthquake","SEQ")
+shamanTalent("Ancestral Swiftness",180,true,"Restoration",16188,"Spell_Nature_RavenForm","SAS")
+shamanTalent("Spirit Link",600,true,"Restoration",nil,"Spell_Nature_SpiritLink","SSL")
+shamanTalent("Lightning Strike",9,false,"Enhancement",nil,"Spell_Nature_Lightning","SLS")
+shamanTalent("Stormstrike",8,false,"Enhancement",17364,"Spell_Holy_SealOfMight","SST")
+shamanTalent("Bloodlust",300,true,"Enhancement",45509,"Spell_Nature_BloodLust","SBL")
+P.shamanTalents["Storm Strike"]=P.by.Stormstrike
+
+P.soul=P.by["Soulstone Resurrection"]
+P.soul.groupDefault=false
+P.soul.level=18
+P.soulItems={[5232]=true,[16892]=true,[16893]=true,[16895]=true,[16896]=true}
+P.soulCreate={[693]=true,[20752]=true,[20755]=true,[20756]=true,[20757]=true}
+P.by["Death Coil"].on=true
+P.by["Howl of Terror"].on=true
+addSpell("WARLOCK","Curse of Doom",60,true,false,{603},"Spell_Shadow_AuraOfDarkness")
+addSpell("WARLOCK","Shadow Ward",30,true,false,{6229,11739,11740,28610},"Spell_Shadow_AntiShadow")
+addSpell("WARLOCK","Soul Fire",30,true,false,{6353,17924},"Spell_Fire_Fireball02")
+for _,n in ipairs({"Curse of Doom","Shadow Ward","Soul Fire"}) do P.by[n].groupDefault=false end
+addSpell("WARLOCK","Fel Domination",300,true,true,{18708},"Spell_Nature_RemoveCurse")
+P.by["Fel Domination"].tree="Demonology"
+P.by["Fel Domination"].groupDefault=false
+addSpell("WARLOCK","Power Overwhelming",14,true,true,{},"Spell_Shadow_DemonicTactics","WPO")
+P.power=P.by["Power Overwhelming"]
+P.power.tree="Demonology"
+P.power.groupDefault=false
+
+addSpell("WARLOCK","Dark Harvest",30,true,true,{},"Spell_Shadow_LifeDrain02","WDH")
+P.harvest=P.by["Dark Harvest"]
+P.harvest.groupDefault=false
+
+addSpell("WARLOCK","Conflagrate",10,true,true,{17962,18930,18931,18932},"Spell_Fire_Fireball")
+P.by.Conflagrate.tree="Destruction"
+P.by.Conflagrate.groupDefault=false
+
+-- Warrior. Seconds are estimates for peers without sync. Zero means measured only.
+local function warrior(n,seconds,level,tree,ids,art,own,group,code)
+ addSpell("WARRIOR",n,seconds,own or false,tree~=nil,ids,art,code)
+ local v=P.by[n]
+ v.level=level v.tree=tree v.groupDefault=group or false
+end
+warrior("Recklessness",1800,50,nil,{1719},"Ability_CriticalStrike",true,true)
+warrior("Bloodrage",60,10,nil,{2687},"Ability_Racial_BloodRage",true)
+warrior("Berserker Rage",30,32,nil,{18499},"Spell_Nature_AncestralGuardian",true)
+warrior("Shield Block",5,16,nil,{2565},"Ability_Defend")
+warrior("Death Wish",180,30,"Fury",{12328},"Spell_Shadow_DeathPact",true,true)
+warrior("Sweeping Strikes",30,30,"Arms",{12292},"Ability_Rogue_SliceDice",true)
+warrior("Charge",15,4,nil,{100,6178,11578},"Ability_Warrior_Charge")
+warrior("Intercept",30,30,nil,{20252,20616,20617},"Ability_Rogue_Sprint",true)
+warrior("Intervene",0,20,nil,{},"Ability_Warrior_Intervene",true,false,"WIN")
+warrior("Concussion Blow",0,30,"Protection",{12809},"Ability_ThunderBolt",true,true)
+warrior("Disarm",60,18,nil,{676},"Ability_Warrior_Disarm",true)
+warrior("Mortal Strike",6,40,"Arms",{12294,21551,21552,21553},"Ability_Warrior_SavageBlow")
+warrior("Bloodthirst",6,40,"Fury",{23881,23892,23893,23894},"Spell_Nature_BloodLust")
+warrior("Whirlwind",10,36,nil,{1680},"Ability_Whirlwind")
+warrior("Shield Slam",6,30,"Protection",{23922,23923,23924,23925},"INV_Shield_05")
+warrior("Overpower",5,12,nil,{7384,7887,11584,11585},"Ability_MeleeDamage")
+warrior("Revenge",5,14,nil,{6572,6574,7379,11600,11601,25288},"Ability_Warrior_Revenge")
+warrior("Taunt",10,10,nil,{355},"Spell_Nature_Reincarnation")
+warrior("Mocking Blow",120,16,nil,{694,7400,7402,20559,20560},"Ability_Warrior_PunishingBlow")
+warrior("Thunder Clap",4,6,nil,{6343,8198,8204,8205,11580,11581},"Spell_Nature_ThunderClap")
+warrior("Hamstring",6,8,nil,{1715,7372,7373},"Ability_ShockWave")
+warrior("Execute",0,24,nil,{5308,20658,20660,20661,20662},"INV_Sword_48")
+P.by["Last Stand"].tree="Protection"
+P.by["Intimidating Shout"].on=true
+P.by["Challenging Shout"].on=true
+P.by["Challenging Shout"].sec=600
+P.warriorShared={"Shield Wall","Retaliation","Recklessness"}
+for _,n in ipairs(P.warriorShared) do P.by[n].warriorShared=true end
+
+-- Rogue cooldowns use stable sync codes for client-specific spells.
+addSpell("ROGUE","Cold Blood",180,true,true,{14177},"Spell_Ice_Lament")
+addSpell("ROGUE","Riposte",6,true,true,{14251},"Ability_Warrior_Challange")
+addSpell("ROGUE","Smoke Bomb",300,true,true,{},"Ability_Vanish","RSB")
+addSpell("ROGUE","Shadow of Death",60,true,true,{},"Spell_Shadow_ShadowWordPain","RSD")
+addSpell("ROGUE","Mark for Death",180,true,true,{},"Ability_Hunter_SniperShot","RMD")
+P.by.Riposte.groupDefault=false
+P.by["Cold Blood"].groupDefault=false
+P.by["Ghostly Strike"].level=20
+P.by["Cold Blood"].tree="Assassination"
+P.by.Riposte.tree="Combat"
+P.by["Adrenaline Rush"].tree="Combat"
+for _,n in ipairs({"Smoke Bomb","Shadow of Death","Mark for Death"}) do P.by[n].tree="Subtlety" end
+
+-- Shared catalog, gated by learned spell / peer evidence rather than class.
+table.insert(P.classes,"RACIAL")
+local function racialCD(race,name,sec,ids,icon,code)
+ addSpell("RACIAL",name,sec,true,false,ids,icon,code)
+ local v=P.by[name]
+ v.races=race v.racial=true v.groupDefault=false
+end
+racialCD("Human","Perception",180,{20600},"Spell_Nature_Sleep")
+racialCD("Night Elf","Shadowmeld",60,{20580},"Ability_Ambush")
+racialCD("Gnome","Escape Artist",90,{20589},"Ability_Rogue_Trip")
+racialCD("Dwarf","Stoneform",180,{20594},"Spell_Shadow_UnholyStrength")
+racialCD("High Elf","Quel'dorei Meditation",180,{},"Spell_Nature_Sleep","RQM")
+racialCD("Undead","Will of the Forsaken",150,{7744},"Spell_Shadow_RaiseDead")
+racialCD("Undead","Cannibalize",120,{20577},"Ability_Racial_Cannibalize")
+racialCD("Tauren","War Stomp",150,{20549},"Ability_WarStomp")
+racialCD("Orc","Blood Fury",120,{20572},"Racial_Orc_BerserkerStrength")
+racialCD("Troll","Berserking",180,{20554,26296,26297},"Racial_Troll_Berserk")
+racialCD("Goblin","Exit Strategy",180,{},"Ability_Rogue_Sprint","RES")
+P.aliasRace={["Shadow Meld"]="Shadowmeld",["Stone Form"]="Stoneform",["Quel'Dorei Meditation"]="Quel'dorei Meditation"}
+
+-- These are estimates for unsynced observers. Local timers use GetSpellCooldown.
+local function paladinCD(n,cd,ids,art,code)
+ addSpell("PALADIN",n,cd,true,false,ids,art,code)
+ P.by[n].groupDefault=n=="Divine Protection"
+end
+paladinCD("Judgement",10,{20271},"Spell_Holy_RighteousFury")
+paladinCD("Hammer of Justice",60,{853,5588,5589,10308},"Spell_Holy_SealOfMight")
+paladinCD("Consecration",8,{26573,20116,20922,20923,20924},"Spell_Holy_InnerFire")
+paladinCD("Exorcism",15,{879,5614,5615,10312,10313,10314},"Spell_Holy_Exorcism_02")
+paladinCD("Hammer of Wrath",6,{24275,24274,24239},"Ability_ThunderClap")
+paladinCD("Holy Wrath",60,{2812,10318},"Spell_Holy_Exorcism")
+paladinCD("Divine Protection",300,{498,5573},"Spell_Holy_Restoration")
+paladinCD("Hand of Reckoning",10,{},"Spell_Holy_UnyieldingFaith","PHR")
+
+addSpell("PALADIN","Holy Shock",20,true,true,{20473,20929,20930},"Spell_Holy_SearingLight")
+P.by["Holy Shock"].tree="Holy"
+P.by["Holy Shock"].groupDefault=false
+addSpell("PALADIN","Repentance",60,true,true,{20066},"Spell_Holy_PrayerOfHealing")
+P.by.Repentance.tree="Retribution"
+P.by.Repentance.groupDefault=false
+addSpell("PALADIN","Holy Shield",10,true,true,{20925,20927,20928},"Spell_Holy_BlessingOfProtection")
+P.by["Holy Shield"].tree="Protection"
+P.by["Holy Shield"].groupDefault=false
+
+addSpell("DRUID","Enrage",60,true,false,{5229},"Ability_Druid_Enrage")
+P.by.Enrage.groupDefault=false
+addSpell("DRUID","Swiftmend",15,true,true,{18562},"INV_Relics_IdolofRejuvenation")
+P.by.Swiftmend.tree="Restoration"
+P.by.Swiftmend.groupDefault=false
+addSpell("DRUID","Feral Charge",15,true,true,{16979},"Ability_Hunter_Pet_Bear")
+P.by["Feral Charge"].tree="Feral Combat"
+P.by["Feral Charge"].groupDefault=false

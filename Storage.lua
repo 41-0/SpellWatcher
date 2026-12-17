@@ -1,4 +1,14 @@
 local P=SpellWatcher
+-- Change this only for incompatible settings releases, not each addon update.
+P.settingsGeneration=2
+local sharedFile="SpellWatcher_v"..P.settingsGeneration
+P.sharedPath="Imports/"..sharedFile..".txt"
+function P.characterSettings(saved)
+ if type(saved)=="table" and saved.settingsGeneration==P.settingsGeneration then return saved end
+ return {settingsGeneration=P.settingsGeneration,master=true,mine=true,ccsound=true,sync=true,min=10,warn=5,
+  windows={},raid={},party={},tones={},other={},select={},self={},rules={},adjust={},custom={},pack=1,
+  skin=1,extra={},seconds={},dots=true,control=false,important=true}
+end
 local pending,cache,dirty={}, {}, {}
 -- Data only. No executable Lua is read from Imports.
 local function clone(t)
@@ -53,7 +63,7 @@ local function decode(s)
 end
 local function empty() return {profiles={},found={},spells={},client={}} end
 local function load()
- local s=ImportFile("SpellWatcher")
+ local s=ImportFile(sharedFile)
  if s==nil then return empty() end
  return decode(s)
 end
@@ -65,8 +75,8 @@ local function write(fn)
  fn(r)
  local out={"SW1:"} encode(r,out)
  local str=table.concat(out)
- ExportFile("SpellWatcher",str)
- assert(ImportFile("SpellWatcher")==str)
+ ExportFile(sharedFile,str)
+ assert(ImportFile(sharedFile)==str)
  P.shared=r dirty={}
 end
 function P.save(fn)
@@ -76,7 +86,7 @@ function P.save(fn)
  if ok then P.note="Saved." return true end
  P.note="Save failed or profile changed. Check Imports and reload."
 end
-local keys="windows scale skin self select visible ignore tones other master mine ps rs ccsound min warn dots partyDots control important mergeCD mergeDebuff clickTarget clickCast clickRequest clickBuff buffShow noRebuff allDots allBuffs selfShort selfLong missing raidBuff warnIn warnOut hideMissing hideLevel hideTalent unknown cap raidCC raidDebuff seconds"
+local keys="itemPosition cdOrder windows scale skin self select visible ignore tones other master mine ps rs ccsound min warn dots partyDots control important mergeCD mergeDebuff clickTarget clickCast clickRequest clickBuff buffShow noRebuff allDots allBuffs selfShort selfLong weaponBuffs restoreBuffs missing raidBuff warnIn warnOut hideMissing hideLevel hideTalent unknown cap raidCC raidDebuff seconds"
 local function snapshot()
  local a={}
  for k in string.gfind(keys,"%S+") do a[k]=clone(D[k]) end
@@ -112,7 +122,7 @@ function P.profileOp(op,id,name)
  if op=="Apply" and p then apply(id,p) ReloadUI() return end
  if op=="Detach" then D.profile=nil D.base=nil P.note="Character only." return end
  if op=="Reset" then
-  if p then apply(id,p) else for k in string.gfind(keys,"%S+") do D[k]=nil end D.windows={} D.outgoingVersion=nil D.layout4=nil D.clickVersion=nil end
+  if p then apply(id,p) else for k in string.gfind(keys,"%S+") do D[k]=nil end D.windows={} D.layout4=nil D.clickVersion=nil end
   ReloadUI() return
  end
  if op=="Create" or op=="Duplicate" or op=="Rename" then
@@ -157,8 +167,8 @@ function P.storage(d)
   if v then apply(D.profile,v,true)
   elseif ok then D.profile=nil D.base=nil end
  end
- for _,k in ipairs({"buffFixed","buffShow","noRebuff","seconds","visible","ignore","self","select","tones","other","windows"}) do D[k]=D[k] or {} end
- for _,k in ipairs({"selfShort","selfLong","missing","discover","discoverSelf","discoverParty","master","mine","ccsound","dots","important"}) do if D[k]==nil then D[k]=true end end
+ for _,k in ipairs({"itemPosition","cdOrder","buffFixed","buffShow","noRebuff","seconds","visible","ignore","self","select","tones","other","windows"}) do D[k]=D[k] or {} end
+ for _,k in ipairs({"selfShort","selfLong","weaponBuffs","restoreBuffs","missing","discover","discoverSelf","discoverParty","master","mine","ccsound","dots","important"}) do if D[k]==nil then D[k]=true end end
  D.min=D.min or 10 D.warn=D.warn or 5 D.skin=D.skin or 1 D.clickBuff=D.clickBuff or 3
  D.warnIn=D.warnIn or 60 D.warnOut=D.warnOut or 180 D.raidBuff=D.raidBuff or 3
  for _,x in pairs(P.shared.spells) do P.register(x) end
@@ -181,6 +191,11 @@ function P.storage(d)
   end
  end
  P.turtle=marker~=nil
+ P.by.Sprint.sec=P.turtle and 240 or 300
+ P.by.Evasion.sec=P.turtle and 240 or 300
+ P.by.Pummel.level=P.turtle and 18 or 38
+ P.by["Concussion Blow"].level=P.turtle and 40 or 30
+ P.by["Shield Slam"].level=P.turtle and 30 or 40
  P.client={version=version,build=build,mode=marker and "Turtle" or "Unknown",marker=marker}
 end
 function P.discover(id,src,kind,ms)

@@ -6,6 +6,7 @@ function P.add(c,n,sec,on)
  local i=table.getn(P.list)+1
  -- Preserve the existing default tones after retiring the eighth rogue entry.
  if P.by["Adrenaline Rush"] then i=i+1 end
+ if P.retiredSacrifice then i=i+1 end
  local s={c=c,n=n,sec=sec,on=on,i=i}
  P.by[n]=s table.insert(P.list,s)
 end
@@ -17,12 +18,12 @@ group("HUNTER",{{"Feign Death",30,1},{"Deterrence",300,1},{"Freezing Trap",0}})
 group("MAGE",{{"Ice Block",300,1},{"Cold Snap",600,1},{"Counterspell",30,1},{"Evocation",0,1}})
 group("PALADIN",{{"Divine Shield",300,1},{"Lay on Hands",0,1},{"Blessing of Protection",300,1},{"Divine Intervention",0}})
 group("PRIEST",{{"Desperate Prayer",600,1},{"Power Infusion",180,1},{"Inner Focus",180,1},{"Psychic Scream",30}})
-group("ROGUE",{{"Vanish",300,1},{"Evasion",300,1},{"Kick",10},{"Blind",300,1},{"Preparation",600,1},{"Sprint",300},{"Adrenaline Rush",300,1}})
+group("ROGUE",{{"Vanish",300,1},{"Evasion",300,1},{"Kick",10},{"Blind",300,1},{"Preparation",600,1},{"Sprint",300},{"Adrenaline Rush",180,1}})
 group("SHAMAN",{{"Reincarnation",0,1},{"Earth Shock",6},{"Mana Tide Totem",0}})
-group("WARLOCK",{{"Soulstone Resurrection",0,1},{"Death Coil",120},{"Spell Lock",0}})
+group("WARLOCK",{{"Soulstone Resurrection",1800,1},{"Death Coil",120},{"Spell Lock",0}})
 group("WARRIOR",{{"Shield Wall",0,1},{"Last Stand",0,1},{"Challenging Shout",0},{"Pummel",10},{"Shield Bash",12}})
-function P.effect(n,k,ids,d)
- local e={n=n,k=k,ranks=ids} table.insert(P.aura,e)
+function P.effect(n,k,ids,d,c)
+ local e={n=n,k=k,ranks=ids,c=c} table.insert(P.aura,e)
  for i,id in ipairs(ids) do P.ids[id]={n=n,k=k,r=i,d=d and d[i]} end
 end
 local a=P.effect
@@ -36,11 +37,11 @@ a("Banish","CC",{710,18647},{20,30})
 a("Fear","CC",{5782,6213,6215},{10,15,20})
 a("Blind","CC",{2094},{10})
 a("Seduction","CC",{6358},{15})
-a("Repentance","CC",{20066},{6})
+a("Repentance","Debuff",{20066},{6},"PALADIN")
 a("Mind Control","CC",{605,10911,10912})
-a("Kidney Shot","Stun",{408,8643})
-a("Cheap Shot","Stun",{1833},{4})
-a("Frost Nova","Root",{122,865,6131,10230})
+a("Kidney Shot","Debuff",{408,8643},nil,"ROGUE")
+a("Cheap Shot","Debuff",{1833},{4},"ROGUE")
+a("Frost Nova","Root",{122,865,6131,10230},{8,8,8,8})
 a("Rupture","DoT",{1943,8639,8640,11273,11274,11275})
 a("Corruption","DoT",{172,6222,6223,7648,11671,11672,25311})
 a("Moonfire","DoT",{8921,8924,8925,8926,8927,8928,8929,9833,9834,9835})
