@@ -461,3 +461,6 @@ P.by.Swiftmend.groupDefault=false
 addSpell("DRUID","Feral Charge",15,true,true,{16979},"Ability_Hunter_Pet_Bear")
 P.by["Feral Charge"].tree="Feral Combat"
 P.by["Feral Charge"].groupDefault=false
+addSpell("DRUID","Prowl",10,true,false,{5215,6783,9913},"Ability_Ambush")
+P.by.Prowl.level=20
+P.by.Prowl.groupDefault=false

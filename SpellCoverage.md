@@ -1,4 +1,4 @@
-# Spell Watcher 0.5.19 Alpha | Spell coverage
+# Spell Watcher 0.5.25 Alpha | Spell coverage
 
 The catalog covers all nine classes. Potion, Power Infusion, and user additions are excluded. Matches do not confirm in-game behavior, every rank, or secondary effects. A spell can be tracked even when hidden by default.
 
@@ -8,7 +8,7 @@ Some entries, such as Cold Snap and Preparation, reset cooldowns and may need no
 
 | Class | Cooldowns without a matching effect |
 | --- | --- |
-| Druid | Dash, Nature's Swiftness, Rebirth, Swiftmend, Tranquility |
+| Druid | Dash, Nature's Swiftness, Prowl, Rebirth, Swiftmend, Tranquility |
 | Hunter | Bestial Wrath, Deterrence, Feign Death |
 | Mage | Cold Snap, Combustion, Counterspell, Evocation, Icicles |
 | Paladin | Divine Shield, Judgement, Consecration, Exorcism, Hammer of Wrath, Holy Wrath, Divine Protection, Hand of Reckoning, Holy Shock |
@@ -28,6 +28,7 @@ A dash means no matching registration. Root, Stun, and CC are crowd control type
 | Druid | Barkskin (Feral) | Buff |
 | Druid | Berserk | Buff |
 | Druid | Dash | — |
+| Druid | Prowl | Base spell, 10s fallback, ranks 5215 / 6783 / 9913 |
 | Druid | Frenzied Regeneration | Buff |
 | Druid | Innervate | Buff |
 | Druid | Nature's Swiftness | — |

@@ -1,7 +1,7 @@
 ## Interface: 11200
 ## Title: Spell Watcher
 ## Notes: Combat timers for Turtle-style clients
-## Version: 0.5.19-alpha
+## Version: 0.5.25-alpha
 ## SavedVariablesPerCharacter: SpellWatcherDB
 Data.lua
 Identity.lua

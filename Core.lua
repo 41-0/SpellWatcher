@@ -195,6 +195,10 @@ function P.tone(n,other)
  if t[n]~=nil then return t[n] end
  return math.mod((P.by[n] or {}).i or 1,11)+11*(D.pack-1)+1
 end
+function P.resting()
+ local state=IsResting and IsResting()
+ return state and state~=0 or false
+end
 function P.play(i,test,who,spell,duration)
  if D.disabled or not i or i==0 or (not test and (not D.master or GetTime()<(P.last or 0))) then return end
  if not test then P.last=GetTime()+.28 end
@@ -211,6 +215,10 @@ function P.enabled(s,mine)
  if t[s.n]==nil then
   if mine and s.selfDefault~=nil then return s.selfDefault end
   if not mine and s.groupDefault~=nil then return s.groupDefault end
+  local window=D.windows[mine and 1 or 2]
+  if window and window.only and s.c~="COMMON" and s.c~="RACIAL" and not s.racial then
+   if mine or (s.sec or 0)>=30 then return true end
+  end
   return s.on
  end
  return t[s.n]
@@ -403,7 +411,8 @@ local function poll(force)
       if v.shock and P.enabled(v,mine) and P.allowed(n,v,mine) then name=v.n break end
      end
     end
-    if not x.guess and P.by[name] and not P.sharedOther(n,P.by[name],x) and P.allowed(n,P.by[name],mine) and (mine or (m and P.prefs(n).show and UnitIsConnected(m.u) and now-(P.peers[n] or -100)<55)) and P.soundOn(n) and P.by[name] and P.enabled(P.by[name],mine) then P.play(P.tone(name,not mine),false,n,name,x.alertDuration) end
+    -- Consume ready alerts while resting so they cannot replay on departure.
+    if not P.resting() and not x.guess and P.by[name] and not P.sharedOther(n,P.by[name],x) and P.allowed(n,P.by[name],mine) and (mine or (m and P.prefs(n).show and UnitIsConnected(m.u) and now-(P.peers[n] or -100)<55)) and P.soundOn(n) and P.by[name] and P.enabled(P.by[name],mine) then P.play(P.tone(name,not mine),false,n,name,x.alertDuration) end
    end
   end
  end

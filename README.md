@@ -1,6 +1,6 @@
 # Spell Watcher
 
-**Version 0.5.19 Alpha** | **WoW 1.12.1** | **Requires Nampower**
+**Version 0.5.25 Alpha** | **WoW 1.12.1** | **Requires Nampower**
 
 Spell Watcher tracks cooldowns, crowd control, buffs, and debuffs for Turtle WoW and related servers. Choose which spells to watch, assign sound alerts, and sync timers with party or raid members. In raids, you choose whose cooldowns appear.
 
@@ -25,7 +25,7 @@ For best results, use the same version across your group. **One-time reset in 0.
 | `/swatch reset` | Reset frame, settings window, and minimap icon positions only. |
 | `/swatch perf` | Start measuring activity. Run again to stop and print the results. |
 
-Drag an unlocked frame to move it. Open **Appearance** to change its size, spacing, opacity, skin, or position lock. Use **General** to show individual frames only in combat.
+Drag an unlocked frame to move it. Open **Appearance** to change its size, spacing, opacity or skin. Use **General** to show individual frames only in combat.
 
 Left-click a player's speaker icon to toggle alerts. Shift-click to restore the inherited setting, or right-click to open **Sounds**. If alerts are silent, check **General > Master sound**.
 
@@ -100,6 +100,33 @@ Spell Watcher prioritizes Nampower GUIDs. If a buff application event is missing
 The interface is in English. Spell names may follow the client language. Spell data is provisional. Paladin Hand spells share settings with their corresponding Blessings when the spellbook matches a known ID or supported English name.
 
 This alpha has passed simulated API tests. Live raid performance, patch differences, synchronization, triggered effects, rebuffing, and compatibility with other addons still need in-game testing. Start with a small group. Original Vanilla clients and older Nampower builds are unverified.
+
+## Changes in 0.5.25
+
+All six tracker frames hide automatically in rest areas. Turn on **General > Show frames while resting** on page 1 to keep your usual visibility rules there. Cooldown ready sounds remain muted either way. Tracking, synchronization, manual preview, the minimap button and settings remain available. Leaving the rest area restores the current timers.
+
+## Changes in 0.5.24
+
+While resting, My Cooldowns and Group Cooldowns are hidden and their ready alerts are muted. Tracking and synchronization continue. Leaving the rest area restores the current display without replaying skipped alerts. Buffs, debuffs, CC alerts and manual previews are unchanged.
+
+## Changes in 0.5.22
+
+On the first page of **General**, use **Enable frame snapping** to control automatic attachment when dragging ends. **Snap distance** accepts 1 to 32 UI pixels. Larger values make it easier to attach frames and align their edges. The defaults are on and 8 px. Hold Shift on release to skip snapping once.
+
+Turning snapping off preserves attached groups. Use **Detach all** to separate them without changing their current positions. Merged frames keep their separate merge settings.
+
+## Changes in 0.5.21
+
+**General > Lock all frames** prevents dragging the six tracker frames. It defaults to off. Enable **Appearance > Allow dragging when locked** for a specific frame to make an exception. With the global lock off, all frames can be dragged. Existing layouts retain their previous drag permissions.
+
+Merged pairs use the My frame's permission. Snapped children follow a moving parent. Locking only blocks direct dragging, so clicks, tooltips, the settings panel and the minimap button remain available.
+
+## Changes in 0.5.20
+
+- **Appearance > Show only active cooldowns** defaults to on for My Cooldowns and Group Cooldowns. Explicit settings are preserved. Each window can be configured separately.
+- With active-only enabled, include learned class spells for yourself and additional class cooldowns of 30 seconds or more for the group. Explicit spell choices, dedicated group defaults, racial filters and raid selections still apply. Ready alerts use the same spell selection.
+- Suppress shared lockouts of up to 2.5 seconds in active-only mode unless a spell has a registered cooldown that short.
+- Added Druid Prowl for all three ranks. The local spellbook cooldown takes priority over the 10-second estimate. Group display defaults to off.
 
 ## Changes in 0.5.19
 

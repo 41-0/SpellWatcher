@@ -86,7 +86,7 @@ function P.save(fn)
  if ok then P.note="Saved." return true end
  P.note="Save failed or profile changed. Check Imports and reload."
 end
-local keys="itemPosition cdOrder windows scale skin self select visible ignore tones other master mine ps rs ccsound min warn dots partyDots control important mergeCD mergeDebuff clickTarget clickCast clickRequest clickBuff buffShow noRebuff allDots allBuffs selfShort selfLong highlightExpiry weaponBuffs restoreBuffs missing raidBuff warnIn warnOut hideMissing hideLevel hideTalent unknown cap raidCC raidDebuff seconds"
+local keys="showWhileResting frameSnapping snapDistance lockAllFrames itemPosition cdOrder windows scale skin self select visible ignore tones other master mine ps rs ccsound min warn dots partyDots control important mergeCD mergeDebuff clickTarget clickCast clickRequest clickBuff buffShow noRebuff allDots allBuffs selfShort selfLong highlightExpiry weaponBuffs restoreBuffs missing raidBuff warnIn warnOut hideMissing hideLevel hideTalent unknown cap raidCC raidDebuff seconds"
 local function snapshot()
  local a={}
  for k in string.gfind(keys,"%S+") do a[k]=clone(D[k]) end
@@ -168,6 +168,25 @@ function P.storage(d)
   elseif ok then D.profile=nil D.base=nil end
  end
  for _,k in ipairs({"itemPosition","cdOrder","buffFixed","buffShow","noRebuff","seconds","visible","ignore","self","select","tones","other","windows"}) do D[k]=D[k] or {} end
+ if D.showWhileResting==nil then D.showWhileResting=false end
+ if D.frameSnapping==nil then D.frameSnapping=true end
+ local distance=tonumber(D.snapDistance)
+ D.snapDistance=distance and distance>=1 and distance<=32 and math.floor(distance) or 8
+ -- Preserve the draggable subset of layouts saved before 0.5.21.
+ if D.lockAllFrames==nil then
+  D.lockAllFrames=false
+  for i=1,6 do
+   local o=D.windows[i]
+   if o and o.lock then D.lockAllFrames=true break end
+  end
+  for i=1,6 do
+   local o=D.windows[i]
+   if o then
+    o.allowDragLocked=D.lockAllFrames and not o.lock
+    o.lock=nil
+   end
+  end
+ end
  for _,k in ipairs({"selfShort","selfLong","highlightExpiry","weaponBuffs","restoreBuffs","missing","discover","discoverSelf","discoverParty","master","mine","ccsound","dots","important"}) do if D[k]==nil then D[k]=true end end
  D.min=D.min or 10 D.warn=D.warn or 5 D.skin=D.skin or 1 D.clickBuff=D.clickBuff or 3
  D.warnIn=D.warnIn or 60 D.warnOut=D.warnOut or 180 D.raidBuff=D.raidBuff or 3

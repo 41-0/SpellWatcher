@@ -59,21 +59,22 @@ function P.clearSnaps()
  for _,f in ipairs(P.frames) do detach(f.o) end
 end
 local function snap(f)
- if not f.swWidth or not f:IsShown() or (IsShiftKeyDown and IsShiftKeyDown()) then return end
+ if not D.frameSnapping or not f.swWidth or not f:IsShown() or (IsShiftKeyDown and IsShiftKeyDown()) then return end
  local o=f.o
  local w,h=f.swWidth,f.swHeight
- local best=9
+ local distance=(D.snapDistance or 8)+.0001 -- Allow for scaled coordinate rounding.
+ local best=distance+1
  for _,p in ipairs(P.frames) do
   if p.swWidth and p:IsShown() and not follows(p,f) then
    local dx,dy=o.x-p.o.x,o.y-p.o.y
    local pw,ph=p.swWidth,p.swHeight
    local function candidate(side,gap,offset,far,align)
     gap=math.abs(gap)
-    if gap>8 or gap>=best then return end
+    if gap>distance or gap>=best then return end
     best=gap
     o.snapParent=p.windowID o.snapSide=side o.snapAlign=nil
-    if math.abs(offset)<=8 and math.abs(offset)<=math.abs(offset-far) then offset=0
-    elseif math.abs(offset-far)<=8 then offset=far o.snapAlign=align end
+    if math.abs(offset)<=distance and math.abs(offset)<=math.abs(offset-far) then offset=0
+    elseif math.abs(offset-far)<=distance then offset=far o.snapAlign=align end
     if align=="right" then o.snapX=offset else o.snapY=offset end
    end
    if dx<pw and dx+w>0 then
@@ -106,7 +107,7 @@ local function drag(f,o)
   if f.windowID then follow(f,0) end
  end
  f.beginDrag=function()
-  if o.lock or (f==P.map and f:GetParent()~=Minimap) then return end
+  if (f.windowID and D.lockAllFrames and not o.allowDragLocked) or (f==P.map and f:GetParent()~=Minimap) then return end
   if f.windowID then detach(o) end
   x0,y0=GetCursorPosition()
   ox=f:GetLeft()-UIParent:GetLeft()*UIParent:GetEffectiveScale()/f:GetEffectiveScale()
@@ -408,17 +409,20 @@ local function draw(f,j,second)
  local function player(n,c,mine,sample)
   f.items=f.items or {}
   local items=f.items local count=0
+  local only=D.windows[mine and 1 or 2].only
   for _,v in ipairs(P.cdLists[c] or P.list) do
    if (v.c==c or v.c=="COMMON" or v.c=="RACIAL") and P.enabled(v,mine) and ((sample and v.c~="RACIAL") or P.allowed(n,v,mine)) then
     local a=(P.cd[n] or {})[v.n]
     local l=nil
     if sample then
      l=24-math.mod(now+v.i*5,24)
-     if not D.windows[mine and 1 or 2].only and count==0 then l=0 end
+     if not only and count==0 then l=0 end
     elseif a and not a.block and (mine or a.guess or now-a.at<55) then
      l=math.max(0,a.ends-now) if a.guess and l==0 then l=nil end
     end
-    if (sample or not l or l<=0 or not P.sharedOther(n,v,a)) and (sample or mine or a or D.unknown or (P.seen[n] and P.seen[n][v.n])) and (not D.windows[mine and 1 or 2].only or (l and l>0)) then
+    -- Ignore the short shared lockout caused by wand shots in active-only mode.
+    if only and l and l>0 and a and not sample and a.total and a.total<=2.5 and not (v.sec and v.sec>0 and v.sec<=2.5) then l=nil end
+    if (sample or not l or l<=0 or not P.sharedOther(n,v,a)) and (sample or mine or a or D.unknown or (P.seen[n] and P.seen[n][v.n])) and (not only or (l and l>0)) then
      count=count+1 local it=items[count] or {} items[count]=it it.s=v it.l=l it.a=a
     end
    end
@@ -542,6 +546,18 @@ end
 function P.draw(timed)
  if D.disabled then return end
  local now=GetTime()
+ if not D.showWhileResting and not P.preview and P.resting() then
+  for _,frame in ipairs(P.frames) do
+   if frame:IsShown() then frame:Hide() end
+  end
+  -- Expire tracked buffs even when their rows are not being drawn.
+  if next(P.activeBuffs) then P.buffRows(now) end
+  P.framesRestHidden=true
+  return
+ end
+ if P.framesRestHidden then
+  P.framesRestHidden=nil P.cdDirty=true P.buffDirty=true P.zoneCheck=0
+ end
  if now>=(P.zoneCheck or 0) then
   P.inZone=P.sameZone() P.zoneCheck=now+1 P.cdDirty=true
  end
@@ -583,6 +599,7 @@ function P.setup()
  for i,n in ipairs(P.names) do
   D.windows[i]=D.windows[i] or {on=true,x=24+math.mod(i-1,3)*244,y=i<=3 and 135 or 420,alpha=.82}
   local o=D.windows[i]
+  if i<=2 and o.only==nil then o.only=true end
   if i==6 and o.on==nil then o.on=true end
   o.scale=o.scale or 100 o.opacity=o.opacity or 100 loadStyle(o,i)
   local f=CreateFrame("Frame","SpellWatcherWindow"..i,UIParent)

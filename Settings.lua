@@ -10,6 +10,10 @@ local mint={.39,.9,.8}
 local grey={.65,.71,.77}
 local white={.94,.96,1}
 local help={
+ showWhileResting="Use your usual frame settings in rest areas. Cooldown ready sounds stay muted.",
+ lockAllFrames="Block dragging all tracker frames. Set individual exceptions in Appearance.",
+ frameSnapping="Attach nearby frames on release. Hold Shift to bypass. Turning this off keeps existing links. Use Detach all to remove them.",
+ snapDistance="Maximum gap for snapping and edge alignment. Higher values attract frames from farther away.",
  General="Set frame visibility, scale, opacity, sync and sound preferences.",
  Cooldowns="Choose cooldowns for your character and other party or raid members.",
  ["Crowd Controls"]="Select crowd controls to track on individual enemies.",
@@ -295,15 +299,22 @@ local function general()
    end
    percent(330,"scale",25,300) percent(423,"opacity",0,100)
   end
-  txt(0,305,495,"Combat Only hides the frame outside combat. Tracking continues.",10,grey)
-  txt(0,326,495,"Right-click the minimap icon to stop or resume all tracking and alerts.",10,grey)
+  txt(0,287,495,"Combat Only hides the frame outside combat. Tracking continues.",10,grey)
+  txt(0,304,495,"Right-click the minimap icon to stop or resume all tracking and alerts.",10,grey)
   tip(action(0,396,162,"Reset to Defaults",askReset),"Reset to Defaults","Reset only this character. Shared data stays. Confirmation required.")
-  txt(0,351,495,"Drag near a frame to attach. Hold Shift on release to keep it separate.",11,mint)
+  txt(0,355,163,"Lock all frames",12,white,help.lockAllFrames)
+  tip(flag(165,356,D,"lockAllFrames"),"Lock all frames",help.lockAllFrames)
+  txt(232,355,230,"Show frames while resting",12,white,help.showWhileResting)
+  tip(flag(465,356,D,"showWhileResting"),"Show frames while resting",help.showWhileResting)
+  txt(0,326,163,"Enable frame snapping",12,white,help.frameSnapping)
+  tip(flag(165,327,D,"frameSnapping"),"Enable frame snapping",help.frameSnapping)
+  txt(232,326,132,"Snap distance",12,white,help.snapDistance)
+  number(371,323,D,"snapDistance",8,1,32,"px",true)
   tip(action(174,396,137,"Detach all",function() P.clearSnaps() end),"Detach all","Keep current positions and remove all snap links. Merged frames stay merged.")
  elseif page==2 then
   option(0,D,"sync","Group sync","Exchange timers with other Spell Watcher users in your group.")
   option(48,D,"master","Master sound","Mute or restore all alerts. Manual previews remain available.")
-  option(96,D,"mine","My cooldown sounds","Notify me when one of my tracked spells is ready.")
+  option(96,D,"mine","My cooldown sounds","Cooldown ready sounds stay muted in rest areas.")
   option(144,D,"ps","Party cooldown sounds","Default for party members without an individual preference.")
   option(192,D,"rs","Raid cooldown sounds","Default for selected raid members without an individual preference.")
   option(240,D,"ccsound","Crowd control alerts","Warn before expiration and when an early break is detected.")
@@ -620,8 +631,8 @@ local function appearance()
  selectBox(0,0,212,P.names,wi,function(i) wi=i end)
  selectBox(233,0,264,{"Modern","Minimal","Classic","Dark Fantasy"},o.skin,function(i) o.skin=i end)
  txt(0,34,497,"Merged frames use the position and appearance of the My frame.",10,grey)
- option(65,o,"lock","Lock position","Prevent dragging this frame while keeping tooltips available.")
- if wi<3 then option(112,o,"only","Show only active cooldowns","Hide spells until their cooldown starts.") end
+ option(65,o,"allowDragLocked","Allow dragging when locked","Let this frame move even when Lock all frames is enabled in General.")
+ if wi<3 then option(112,o,"only","Show only active cooldowns",wi==1 and "Include learned class spells by default. Hide ready spells." or "Include more 30s+ class cooldowns by default. Hide ready spells.") end
  local function metric(y,title,k,default,lo,hi,u)
   txt(0,y+2,279,title,12,white,help[k])
   number(371,y,o,k,default,lo,hi,u,true)
@@ -637,7 +648,7 @@ local function appearance()
  end
  action(0,375,155,"Reset all positions",function() P.reset() end)
  local b=action(310,375,187,"Reset this appearance",function()
-  o.size=P.heights[wi] o.gap=1 o.font=10 o.cols=10 o.skin=1 o.lock=false o.only=false P.refresh()
+  o.size=P.heights[wi] o.gap=1 o.font=10 o.cols=10 o.skin=1 o.allowDragLocked=false o.only=wi<3 P.refresh()
  end)
  tip(b,"Reset this appearance","Restore this frame's default layout and skin. Keep position and scale.")
 end
@@ -868,7 +879,7 @@ function P.settings()
  F.preview=button(rail,12,431,141,"Preview",function() if not D.disabled then P.preview=not P.preview P.refresh() end end)
  button(rail,12,465,141,"Close",function() F:Hide() end)
  F.heading=text(F,185,18,365,"",17,white,22)
- text(F,574,20,115,"v0.5.19a",10,grey)
+ text(F,574,20,115,"v0.5.25a",10,grey)
  button(F,659,16,28,"X",function() F:Hide() end)
  line(F,185,52,497)
  B=box(CreateFrame("Frame",nil,F),498,432,185,66)
