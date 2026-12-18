@@ -213,8 +213,11 @@ function P.indexCD()
    local v=P.by[name]
    if v and v.c==c and not used[v] then table.insert(t,v) used[v]=true end
   end
-  for _,v in ipairs(P.list) do
-   if v.c==c and not used[v] then table.insert(t,v) end
+  -- Preserve manual positions and use catalog order within each group.
+  for pass=1,2 do
+   for _,v in ipairs(P.list) do
+    if v.c==c and not used[v] and (v.talent and 2 or 1)==pass then table.insert(t,v) end
+   end
   end
   if c~="COMMON" and c~="RACIAL" then
    for _,n in ipairs(P.db.cdOrder and P.db.cdOrder.RACIAL or {}) do

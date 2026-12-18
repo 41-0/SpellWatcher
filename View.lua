@@ -162,6 +162,7 @@ local function get(f,kind,x,y,w,h)
   end)
   P.installClick(z.top,f)
  end
+ z.cachedBar=nil z.dotGroup=nil z.idleIcon=nil z.header=nil
  layout(z,w,h,x,y) z:Show()
  if kind~=2 then z.cd:Hide() z.swipeStart=nil end
  z.bar:Hide() z.time:Hide() if kind~=1 then z.speaker:Hide() end
@@ -187,7 +188,15 @@ local function short(str,w,size)
  return str
 end
 local function head(f,n,c,y,width)
- local z=get(f,1,3,y,width,15)
+ local on=P.soundOn(n)
+ local z=f.cells[f.used+1]
+ if z and z.header==n and z.headerClass==c and z.swW==width and z.headerSound==on and z.headerMaster==D.master then
+  f.used=f.used+1 layout(z,width,15,3,y)
+  if not z:IsShown() then z:Show() end
+  return
+ end
+ z=get(f,1,3,y,width,15)
+ z.header=n z.headerClass=c z.headerSound=on z.headerMaster=D.master
  z.bg:SetTexture(.04,.06,.08,.85)
  layout(z.icon,15,15,1,0) z.icon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
  local a=CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[c]
@@ -209,7 +218,7 @@ local function head(f,n,c,y,width)
  local b=z.speaker b.who=n
  local factor=.78
  b:SetScale(factor) layout(b,17,15,width/factor-17,(15/factor-15)/2)
- local on=P.soundOn(n) b:SetAlpha(D.master and 1 or .55)
+ b:SetAlpha(D.master and 1 or .55)
  if not b.parts then
   b.parts={}
   for _,r in ipairs({{2,7,4,5},{6,5,2,9},{8,3,2,13},{12,7,1,5},{15,5,1,9}}) do
@@ -230,7 +239,21 @@ local function head(f,n,c,y,width)
 end
 local function icon(f,x,y,tex,n,left,total,guess,count,player,spec)
  local w=f.o.size
+ local prev=f.cells[f.used+1]
+ -- Ready and unknown icons rarely change between cooldown polls.
+ if prev and prev.idleIcon and prev.swW==w and prev.idleLeft==left and prev.idlePlayer==player and
+    prev.idleSpec==spec and prev.idleTex==tex and prev.idleFont==f.o.font and
+    prev.idleSkin==f.skin and prev.idleGuess==guess and prev.top.tip==n and
+    not count and not prev.top.flash then
+  f.used=f.used+1 layout(prev,w,w,x,y)
+  if not prev:IsShown() then prev:Show() end
+  return
+ end
  local z=get(f,2,x,y,w,w)
+ if (left==0 or not left) and not count then
+  z.idleIcon=true z.idleLeft=left z.idlePlayer=player z.idleSpec=spec z.idleTex=tex
+  z.idleFont=f.o.font z.idleSkin=f.skin z.idleGuess=guess
+ end
  P.bindClick(z.top,player,spec)
  local edge=f.skin==P.skins[2] and 1 or 2
  layout(z.icon,w-2*edge,w-2*edge,edge,edge) z.icon:SetTexture(tex or q)
@@ -260,36 +283,92 @@ local function icon(f,x,y,tex,n,left,total,guess,count,player,spec)
  layout(z.text,w,20,0,w/2-10) z.text:SetJustifyH("CENTER")
  z.text:SetFont(font,math.max(8,math.min(f.o.font,w/(math.max(2,string.len(str))*.65))),"OUTLINE") z.text:SetText(str)
 end
+local defaultColor={r=.43,g=.69,b=.74}
+-- Keep the warning inside the row. The button's target outline is independent.
+local function expiryBorder(z,level)
+ if level==0 then
+  if z.expiryEdges then
+   for _,edge in ipairs(z.expiryEdges) do edge:Hide() end
+  end
+  return
+ end
+ if not z.expiryEdges then
+  local function line(a,b,horizontal)
+   local t=z.top:CreateTexture(nil,"OVERLAY")
+   t:SetPoint(a,z.top,a,0,0)
+   t:SetPoint(b,z.top,b,0,0)
+   if horizontal then t:SetHeight(1) else t:SetWidth(1) end
+   return t
+  end
+  z.expiryEdges={line("TOPLEFT","TOPRIGHT",true),line("BOTTOMLEFT","BOTTOMRIGHT",true),
+                 line("TOPLEFT","BOTTOMLEFT"),line("TOPRIGHT","BOTTOMRIGHT")}
+ end
+ for _,edge in ipairs(z.expiryEdges) do
+  if level==2 then edge:SetTexture(1,.34,.05,1) else edge:SetTexture(1,.8,.18,1) end
+  edge:Show()
+ end
+end
 local function bar(f,y,e,cc)
  local h=f.o.size
- local z=get(f,3,3,y,142,h)
- P.bindClick(z.top,nil,nil,(cc or (e.buff and not e.weapon and e.key)) and e or nil)
  local left=math.max(0,e.ends-GetTime())
- local c=e.class or (e.who==P.me and P.class) or (P.members[e.who] or {}).c
- local col=RAID_CLASS_COLORS[c] or {r=.43,g=.69,b=.74}
- z.bg:SetTexture(.03,.04,.06,.46)
- layout(z.icon,h,h,0,0) z.icon:SetTexture(e.tex or q)
- layout(z.bar,math.max(1,(140-h)*(e.untilRemoved and 1 or math.min(1,left/e.d))),h-2,h+2,1)
- z.bar:SetTexture(f.skin[5]) z.bar:SetVertexColor(col.r,col.g,col.b,.72) z.bar:Show()
- local other=cc and e.who~=P.me and e.who~="?"
- local room=136-h
- local side=other and math.floor(room*.39) or 0
- local sz=math.min(f.o.font,14)
- layout(z.text,room-side,h,h+5,0) z.text:SetFont(font,sz,"OUTLINE")
- local labelText=e.mob
- if e.stacks then labelText=e.stacks.."/"..(e.maxStacks or 3).." "..e.mob
- elseif e.grouped then labelText="x"..table.getn(e.grouped).." "..P.title(e.b)
- elseif e.buff and e.missing then labelText=e.mob.." Missing"
- elseif e.k=="DoT" and D.allDots and not cc then labelText=e.label or e.n end
- z.text:SetText(short(labelText,room-side,sz))
- if e.buff and col then z.text:SetTextColor(col.r,col.g,col.b) end
- if e.missing then z.bg:SetTexture(.55,.04,.03,.9) z.text:SetTextColor(1,.85,.8) end
- if other then
-  if not z.whoText then z.whoText=label(z.top,"",1,0,0) end
-  layout(z.whoText,side,h,140-side,0) z.whoText:SetJustifyH("RIGHT")
-  z.whoText:SetFont(font,math.max(8,sz-2),"OUTLINE")
-  z.whoText:SetText(short(e.who,side,math.max(8,sz-2))) z.whoText:Show()
+ local member=P.members[e.who]
+ local c=e.class or (e.who==P.me and P.class) or (member and member.c)
+ local width=math.max(1,(140-h)*(e.untilRemoved and 1 or math.min(1,left/e.d)))
+ local z=f.cells[f.used+1]
+ local urgency=0
+ if e.buff and D.highlightExpiry~=false and not e.missing and not e.untilRemoved and left>0 then
+  local long=e.d>=60 and not (e.b and e.b.noRefresh)
+  if left<=math.min(e.d*.2,long and 30 or 5) then
+   urgency=left<=3 and 2 or 1
+  end
  end
+ local groupSize=e.grouped and table.getn(e.grouped)
+ local same=z and z.rowUrgency==urgency and z.cachedBar==e and z.rowFont==f.o.font and z.swH==h and
+  z.rowSkin==f.skin and z.rowTex==e.tex and z.rowMob==e.mob and z.rowLabel==e.label and
+  z.rowStacks==e.stacks and z.rowMissing==e.missing and z.rowClass==c and
+  z.rowGroup==groupSize and z.rowDots==D.allDots and z.rowTarget==P.target and
+  z.rowHover==z.top.hover and not z.top.flash
+ if same then
+  f.used=f.used+1 layout(z,142,h,3,y)
+  if not z:IsShown() then z:Show() end
+  if z.bar.swW~=width then z.bar.swW=width z.bar:SetWidth(width) end
+ else
+  z=get(f,3,3,y,142,h)
+  z.rowUrgency=urgency
+  z.cachedBar=e z.rowFont=f.o.font z.rowSkin=f.skin z.rowTex=e.tex
+  z.rowMob=e.mob z.rowStacks=e.stacks z.rowMissing=e.missing z.rowClass=c
+  z.rowGroup=groupSize z.rowDots=D.allDots z.rowTarget=P.target z.rowHover=z.top.hover
+  P.bindClick(z.top,nil,nil,(cc or (e.buff and not e.weapon and e.key)) and e or nil)
+  local col=RAID_CLASS_COLORS[c] or defaultColor
+  z.bg:SetTexture(.03,.04,.06,.46)
+  layout(z.icon,h,h,0,0) z.icon:SetTexture(e.tex or q)
+  layout(z.bar,width,h-2,h+2,1)
+  z.bar:SetTexture(f.skin[5]) z.bar:SetVertexColor(col.r,col.g,col.b,.72) z.bar:Show()
+  local other=cc and e.who~=P.me and e.who~="?"
+  local room=136-h
+  local side=other and math.floor(room*.39) or 0
+  local sz=math.min(f.o.font,14)
+  layout(z.text,room-side,h,h+5,0) z.text:SetFont(font,sz,"OUTLINE")
+  local labelText=e.mob
+  if e.stacks then labelText=e.stacks.."/"..(e.maxStacks or 3).." "..e.mob
+  elseif e.grouped then labelText="x"..table.getn(e.grouped).." "..P.title(e.b)
+  elseif e.buff and e.missing then labelText=e.mob.." Missing"
+  elseif e.k=="DoT" and D.allDots and not cc then labelText=e.label or e.n end
+  z.text:SetText(short(labelText,room-side,sz))
+  if e.buff and col then z.text:SetTextColor(col.r,col.g,col.b) end
+  expiryBorder(z,urgency)
+  if e.missing then z.bg:SetTexture(.55,.04,.03,.9) z.text:SetTextColor(1,.85,.8) end
+  if other then
+   if not z.whoText then z.whoText=label(z.top,"",1,0,0) end
+   layout(z.whoText,side,h,140-side,0) z.whoText:SetJustifyH("RIGHT")
+   z.whoText:SetFont(font,math.max(8,sz-2),"OUTLINE")
+   z.whoText:SetText(short(e.who,side,math.max(8,sz-2))) z.whoText:Show()
+  end
+ end
+ local value=left>=3 and math.floor(left) or left
+ local warn=left<=D.warn
+ if same and z.rowValue==value and z.rowWarn==warn then return end
+ z.rowValue=value z.rowWarn=warn
  local str=e.untilRemoved and "Active" or clock(left)
  if e.buff then
   if e.missing then str="!" end
@@ -303,6 +382,7 @@ local function bar(f,y,e,cc)
  end
  layout(z.time,h,h,0,0) z.time:SetFont(font,math.min(f.o.font,h/(.63*string.len(str))),"OUTLINE")
  z.time:SetJustifyH("CENTER") z.time:SetText(str)
+ z.rowLabel=e.label
  if left<=D.warn then z.time:SetTextColor(1,.52,.18) else z.time:SetTextColor(1,1,1) end
  if e.untilRemoved then z.time:Hide() else z.time:Show() end
 end
@@ -315,6 +395,7 @@ local function draw(f,j,second)
  if D.disabled or not o.on or (o.combat and not P.combat and not P.preview) then f:Hide() return end
  local scale=D.scale*o.scale/10000
  if f.ratio~=scale then f.ratio=scale f:SetScale(scale) P.place(f,o) end
+ local previous=f.used or 0
  local now=GetTime() f.used=0 f.skin=P.skins[o.skin or D.skin]
  f.back:SetTexture(.025,.037,.055,f.skin[6]*.38)
  local y,x,w=17,3,0
@@ -413,13 +494,21 @@ local function draw(f,j,second)
   for _,e in ipairs(list) do
    if D.allDots and j~=3 and e.k=="DoT" and last~=(e.g or e.mob) then
     last=e.g or e.mob
-    local z=get(f,1,3,y,142,14)
+    local z=f.cells[f.used+1]
+    if z and z.dotGroup==last and z.dotName==e.mob and z.dotFont==o.font and z.dotTarget==P.target then
+     f.used=f.used+1 layout(z,142,14,3,y)
+     if not z:IsShown() then z:Show() end
+    else
+    z=get(f,1,3,y,142,14)
+    z.dotGroup=last z.dotName=e.mob z.dotFont=o.font z.dotTarget=P.target
     z.icon:Hide() z.speaker:Hide() P.bindClick(z.top)
     z.bg:SetTexture(.035,.055,.07,.78)
     layout(z.text,138,14,2,0) z.text:SetFont(font,o.font,"OUTLINE")
     z.text:SetText(short(e.mob,136,o.font))
     if e.g and e.g==P.target then z.text:SetTextColor(1,.84,.25) end
-    z.top.tip=e.mob y=y+15
+    z.top.tip=e.mob
+    end
+    y=y+15
    end
    bar(f,y,e,j==3) y=y+step
   end
@@ -429,14 +518,21 @@ local function draw(f,j,second)
  section(j)
  if second then section(second) end
  if x>3 then y=y+step end
- for i=f.used+1,table.getn(f.cells) do f.cells[i]:Hide() end
+ for i=f.used+1,previous do
+  local cell=f.cells[i]
+  cell:Hide() cell.cachedBar=nil cell.top.effect=nil
+ end
  if f.used==0 then f:Hide() else
-  f:SetWidth(w+6) f:SetHeight(y-o.gap+3)
+  if f.contentWidth~=w then f.contentWidth=w f:SetWidth(w+6) end
+  if f.contentHeight~=y-o.gap then f.contentHeight=y-o.gap f:SetHeight(y-o.gap+3) end
   resized(f,w+6,y-o.gap+3)
   layout(f.caption,math.max(5,w),13,3,2)
   local title=second and (j==1 and "Cooldowns" or "Debuffs") or captions[j]
-  f.caption:SetFont(font,math.min(10,math.floor(w/(.59*string.len(title)))),"OUTLINE")
-  f.caption:SetText(title)
+  if f.lastTitle~=title or f.titleWidth~=w then
+   f.lastTitle=title f.titleWidth=w
+   f.caption:SetFont(font,math.min(10,math.floor(w/(.59*string.len(title)))),"OUTLINE")
+   f.caption:SetText(title)
+  end
   f:Show()
  end
 end

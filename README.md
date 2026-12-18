@@ -1,6 +1,6 @@
 # Spell Watcher
 
-**Version 0.5.15 Alpha** | **WoW 1.12.1** | **Requires Nampower**
+**Version 0.5.19 Alpha** | **WoW 1.12.1** | **Requires Nampower**
 
 Spell Watcher tracks cooldowns, crowd control, buffs, and debuffs for Turtle WoW and related servers. Choose which spells to watch, assign sound alerts, and sync timers with party or raid members. In raids, you choose whose cooldowns appear.
 
@@ -100,6 +100,21 @@ Spell Watcher prioritizes Nampower GUIDs. If a buff application event is missing
 The interface is in English. Spell names may follow the client language. Spell data is provisional. Paladin Hand spells share settings with their corresponding Blessings when the spellbook matches a known ID or supported English name.
 
 This alpha has passed simulated API tests. Live raid performance, patch differences, synchronization, triggered effects, rebuffing, and compatibility with other addons still need in-game testing. Start with a small group. Original Vanilla clients and older Nampower builds are unverified.
+
+## Changes in 0.5.19
+
+**Buffs > Settings > Highlight expiring buffs** is on by default. Visible buff rows keep their usual colors and gain a thin amber outline for the last 5 seconds of short buffs or 30 seconds of long buffs, capped at 20% of the duration. The outline turns orange during the final 3 seconds within that window. Missing buffs keep their red background. Effects that last until consumed are excluded. This setting does not change when buffs appear, rebuff eligibility or sounds.
+
+## Changes in 0.5.17
+
+- Class cooldowns now default to base spells followed by talent spells for both Self and Group. Existing manual orders, racial abilities and item positions are preserved. Use **Reset order** for a selected class to apply the new default.
+
+## Changes in 0.5.16
+
+- Reuse unchanged bar layouts, labels, group headings and ready or unknown cooldown icons. Update bar widths and countdowns at the existing refresh rate.
+- Only inspect potion item metadata for recognized potion IDs. Cooldown changes use tracked bag slots. Inventory changes still trigger a scan.
+- Share target name and death checks across all effects on that target.
+- Settings from 0.5.15 are preserved. To compare performance, run `/swatch perf` before and after a similar encounter on each version. The timing values, when available, cover periodic updates only.
 
 ## Changes in 0.5.15
 

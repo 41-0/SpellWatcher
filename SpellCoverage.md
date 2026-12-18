@@ -1,4 +1,4 @@
-# Spell Watcher 0.5.15 Alpha | Spell coverage
+# Spell Watcher 0.5.19 Alpha | Spell coverage
 
 The catalog covers all nine classes. Potion, Power Infusion, and user additions are excluded. Matches do not confirm in-game behavior, every rank, or secondary effects. A spell can be tracked even when hidden by default.
 

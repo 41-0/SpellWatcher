@@ -124,6 +124,7 @@ function P.bindClick(b,n,v,e)
  if b.identity~=id then b.down=nil b.flash=nil end
  b.identity=id b.action=action b.effect=e b.player=n b.spec=v
  if e and b.hover then b.glow:Show() else b.glow:Hide() end
+ if b.flash and GetTime()>=b.flash then b.flash=nil end
  local highlight=(e and e.g and e.g==P.target) or (b.flash and GetTime()<b.flash)
  for i=1,4 do if highlight then b.edges[i]:Show() else b.edges[i]:Hide() end end
 end

@@ -256,9 +256,9 @@ local function update(n,s,remain,total,guess)
  P.cd[n][s]=x
 end
 local function potion(id)
- if not id or id==0 then return end
+ if not id or not P.potions[id] then return end
  local name,_,_,_,_,_,_,_,tex=GetItemInfo(id)
- if P.potions[id] then return tex or P.by.Potion.tex end
+ return tex or P.by.Potion.tex
 end
 local function bags()
  P.slots={} P.soulSlot=nil
@@ -546,9 +546,11 @@ local function tick()
  if P.pendingBuff then P.verifyBuff(now) end
  P.background(now)
  for id in pairs(active) do active[id]=nil end
+ local targetName,targetDead
  local scan=false
  if g then for _,e in pairs(P.timers) do if e.g==g then scan=true break end end end
  if scan then
+  targetName=UnitName("target") targetDead=UnitIsDead("target")
   if stats then stats.scans=stats.scans+1 end
   for i=1,48 do local t,count,_,id=UnitDebuff("target",i) if not t then break end
    if id then active[id]=t P.stacks[id]=count end
@@ -560,20 +562,20 @@ local function tick()
   if e.personal then
    if UnitIsDead("player") then P.timers[k]=nil end
   elseif g==e.g then
-   e.mob=UnitName("target") or e.mob
-   if active[e.id] then e.seen=true if e.id~=6358 then P.observeIcon(e.id,active[e.id]) e.tex=P.ids[e.id].tex end e.count=P.stacks[e.id]
+   e.mob=targetName or e.mob
+   if active[e.id] then e.seen=true if e.id~=6358 and e.tex~=active[e.id] then P.observeIcon(e.id,active[e.id]) e.tex=P.ids[e.id].tex end e.count=P.stacks[e.id]
     if e.maxStacks and tonumber(e.count) then
      local count=math.max(1,math.min(e.maxStacks,tonumber(e.count)))
      if e.seenCount and count>e.seenCount and now-(e.scannedAt or 0)<.6 then e.at=now e.ends=now+e.d left=e.d end
      e.stacks=count e.seenCount=count e.scannedAt=now
     end
    elseif e.seen then gone=true end
-   if UnitIsDead("target") then gone=true end
+   if targetDead then gone=true end
   end
   local audible=D.ccsound and D.windows[3].on and P.cc(e) and (P.channel~="RAID" or D.raidCC)
   if gone or left<=0 then
-   if gone and not (g==e.g and UnitIsDead("target")) then broken(e) end
-   if gone and e.who==P.me then send(k,(g==e.g and UnitIsDead("target") and "Z|" or "X|")..k) end
+   if gone and not (g==e.g and targetDead) then broken(e) end
+   if gone and e.who==P.me then send(k,(g==e.g and targetDead and "Z|" or "X|")..k) end
    P.timers[k]=nil
   elseif audible and not e.warn and left<=D.warn then e.warn=true P.play(41) end
  end
@@ -611,7 +613,7 @@ local function updateHurricane(ms)
  end
  P.hurricaneEnd=expires
 end
-local events={"SPELLCAST_CHANNEL_START","SPELLCAST_CHANNEL_UPDATE","SPELLCAST_CHANNEL_STOP","DEBUFF_ADDED_SELF","DEBUFF_REMOVED_SELF","UNIT_INVENTORY_CHANGED","DEBUFF_REMOVED_OTHER","AURA_CAST_ON_SELF","BUFF_ADDED_SELF","BUFF_ADDED_OTHER","BUFF_REMOVED_SELF","BUFF_REMOVED_OTHER","ZONE_CHANGED_NEW_AREA","PARTY_MEMBERS_CHANGED","RAID_ROSTER_UPDATE","SPELLS_CHANGED","CHAT_MSG_ADDON","SPELL_GO_SELF","SPELL_GO_OTHER","AURA_CAST_ON_OTHER","PLAYER_COMBO_POINTS","UNIT_PET","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED","BAG_UPDATE","BAG_UPDATE_COOLDOWN"}
+local events={"SPELLCAST_CHANNEL_START","SPELLCAST_CHANNEL_UPDATE","SPELLCAST_CHANNEL_STOP","DEBUFF_ADDED_SELF","DEBUFF_REMOVED_SELF","UNIT_INVENTORY_CHANGED","DEBUFF_REMOVED_OTHER","AURA_CAST_ON_SELF","BUFF_ADDED_SELF","BUFF_ADDED_OTHER","BUFF_REMOVED_SELF","BUFF_REMOVED_OTHER","ZONE_CHANGED_NEW_AREA","PARTY_MEMBERS_CHANGED","RAID_ROSTER_UPDATE","SPELLS_CHANGED","CHAT_MSG_ADDON","SPELL_GO_SELF","SPELL_GO_OTHER","AURA_CAST_ON_OTHER","PLAYER_COMBO_POINTS","UNIT_PET","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED","BAG_UPDATE"}
 f:RegisterEvent("PLAYER_ENTERING_WORLD") f:RegisterEvent("PLAYER_LOGOUT")
 function P.run(on)
  P.hurricaneEnd=nil
@@ -678,7 +680,7 @@ f:SetScript("OnEvent",function()
  elseif event=="PLAYER_ENTERING_WORLD" then P.scan() P.roster() P.dirty=true P.combat=UnitAffectingCombat("player")
  elseif event=="UNIT_INVENTORY_CHANGED" then if arg1=="player" then P.resetHands() end
  elseif event=="ZONE_CHANGED_NEW_AREA" then P.zoneCheck=0 P.resync=0
- elseif event=="BAG_UPDATE" or event=="BAG_UPDATE_COOLDOWN" then P.dirty=true
+ elseif event=="BAG_UPDATE" then P.dirty=true
  elseif event=="PLAYER_REGEN_DISABLED" then P.combat=true P.cdDirty=true
  elseif event=="PLAYER_REGEN_ENABLED" then P.combat=false P.cdDirty=true
  elseif event=="PLAYER_COMBO_POINTS" then local v=GetComboPoints() if v>0 then P.cp=v P.cpTime=GetTime() end
